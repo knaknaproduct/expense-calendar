@@ -1,0 +1,3 @@
+BOT_TOKEN=
+# Строка подключения PostgreSQL (Supabase: Connect → Transaction pooler)
+DATABASE_URL=

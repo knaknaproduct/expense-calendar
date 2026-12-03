@@ -1,0 +1,53 @@
+// Только для `npm run dev`: API на PostgreSQL в памяти и тестовая подпись initData,
+// чтобы приложение работало в обычном браузере без сервера и Telegram. Данные живут до перезапуска.
+// В production-сборку не попадает (apply: 'serve').
+import { createHmac } from 'node:crypto';
+import type { Plugin } from 'vite';
+import { makeHandler } from '../server/handler';
+import { pgliteSql } from '../server/sql.pglite';
+
+const DEV_TOKEN = 'dev:local-only-token';
+
+function devInitData(): string {
+  const params: Record<string, string> = {
+    auth_date: String(Math.floor(Date.now() / 1000)),
+    user: JSON.stringify({ id: 1, first_name: 'Dev' }),
+  };
+  const dataCheck = Object.keys(params).sort().map((k) => `${k}=${params[k]}`).join('\n');
+  const secret = createHmac('sha256', 'WebAppData').update(DEV_TOKEN).digest();
+  const hash = createHmac('sha256', secret).update(dataCheck).digest('hex');
+  return new URLSearchParams({ ...params, hash }).toString();
+}
+
+export function devApi(): Plugin {
+  // База создаётся при первом запросе, а не при сборке и тестах.
+  let db: ReturnType<typeof pgliteSql> | undefined;
+  const handle = makeHandler({
+    withSql: async (fn) => fn(await (db ??= pgliteSql())),
+    botToken: DEV_TOKEN,
+    now: () => Math.floor(Date.now() / 1000),
+  });
+  return {
+    name: 'dev-api',
+    apply: 'serve',
+    config: () => ({ define: { 'import.meta.env.VITE_DEV_INIT_DATA': JSON.stringify(devInitData()) } }),
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        if (!req.url?.startsWith('/api/')) return next();
+        const chunks: Buffer[] = [];
+        for await (const c of req) chunks.push(c as Buffer);
+        const body = chunks.length ? Buffer.concat(chunks) : undefined;
+        const response = await handle(
+          new Request(`http://localhost${req.url}`, {
+            method: req.method,
+            headers: req.headers as Record<string, string>,
+            body: req.method === 'GET' || req.method === 'HEAD' ? undefined : body,
+          }),
+        );
+        res.statusCode = response.status;
+        response.headers.forEach((v, k) => res.setHeader(k, v));
+        res.end(Buffer.from(await response.arrayBuffer()));
+      });
+    },
+  };
+}
