@@ -94,8 +94,9 @@ async function recordPayment(sql: Sql, deps: WebhookDeps, msg: NonNullable<Updat
     if (!exists) return null; // разовый платёж за календарь, удалённый между счётом и оплатой
     if (renewal)
       await tx.query('update payments set canceled_at = null where subscription_id = $1 and refunded_at is null', [subscription]);
+    // Новый срок — от конца текущего: оплаченного или пробного (оставшиеся пробные дни не сгорают).
     await tx.query(
-      `update calendars set paid_until = greatest(coalesce(paid_until, to_timestamp($2)), to_timestamp($2)) + make_interval(days => $3), paid_by = $4
+      `update calendars set paid_until = greatest(paid_until, trial_until, to_timestamp($2)) + make_interval(days => $3), paid_by = $4
         where id = $1`,
       [p.cal, now, plan.days, payer],
     );

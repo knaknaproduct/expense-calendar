@@ -184,3 +184,11 @@ test('/refund: отмена подписки не удалась — админ 
   expect(lastText()).toBe('Уже возвращён, автопродление отменено');
   expect((await get(p.owner, p.base)).entitlements.paid).toEqual([]);
 });
+
+test('оплата во время пробного: оставшиеся пробные дни сохраняются', async () => {
+  const p = await pair(ctx);
+  expect((await p.owner('POST', `${p.base}/trial`)).status).toBe(200);
+  ctx.clock.now = NOW + 4 * DAY; // до конца пробного ещё 10 дней
+  await pay(p, 'member', { plan: 'year' });
+  expect(await paidUntil(p.cal)).toBe(NOW + 14 * DAY + 365 * DAY);
+});
