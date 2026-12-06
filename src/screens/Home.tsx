@@ -1,0 +1,179 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { monthSummary, type Occurrence } from '../../shared/calc';
+import { addMonths } from '../../shared/months';
+import type { CalendarState, Month } from '../../shared/types';
+import { HintCard } from '../components/HintCard';
+import { MonthBars } from '../components/MonthBars';
+import { Sheet } from '../components/Sheet';
+import { Toast } from '../components/Toast';
+import { dateText, money, monthTitle } from '../lib/format';
+import type { CalendarApi } from '../state/useCalendar';
+
+/** Месяцев в ленте до и после текущего (бесплатный обзор, описание 5.13). */
+export const BACK_MONTHS = 12;
+export const AHEAD_MONTHS = 6;
+
+const itemTitle = (s: CalendarState, o: Occurrence) => {
+  const person = o.expense.personId && s.people.find((p) => p.id === o.expense.personId);
+  return person ? `${person.name}, ${o.expense.title}` : o.expense.title;
+};
+
+export function Home({ cal, onAdd, onOpen }: { cal: CalendarApi & { state: CalendarState }; onAdd(): void; onOpen(id: string, month: Month): void }) {
+  const { state: s, current } = cal;
+  const [selected, setSelected] = useState(current);
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const [ask, setAsk] = useState<Occurrence | null>(null);
+  const [editSavings, setEditSavings] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const clearToast = useCallback(() => setToast(null), []);
+
+  useEffect(() => setSelected(current), [current]);
+
+  const months = useMemo(
+    () =>
+      Array.from({ length: BACK_MONTHS + 1 + AHEAD_MONTHS }, (_, i) => addMonths(current, i - BACK_MONTHS)).map((month) => ({
+        month,
+        summary: monthSummary(s, month),
+      })),
+    [s, current],
+  );
+  const sum = months.find((m) => m.month === selected)?.summary ?? monthSummary(s, selected);
+  const c = s.currency;
+
+  const run = (p: Promise<unknown>) => p.catch((e: Error) => setToast(e.message || 'Не удалось сохранить'));
+  const sendPaid = (o: Occurrence, paid: boolean, fromSavings: boolean) =>
+    run(cal.mutate('PUT', `/expenses/${o.expense.id}/months/${o.month}/paid`, { paid, fromSavings }));
+
+  const toggle = (o: Occurrence) => {
+    if (o.paid) return void sendPaid(o, false, false);
+    const canTake = o.expense.every !== 1 && s.hintEnabled && s.savings !== null && s.savings > 0;
+    if (canTake) setAsk(o);
+    else void sendPaid(o, true, false);
+  };
+
+  const flip = (id: string) =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const isCurrent = selected === current;
+  return (
+    <main className="home">
+      <div className="dim">{monthTitle(selected)}</div>
+      {isCurrent && <div>Осталось оплатить</div>}
+      <div className="sum" data-testid="month-sum">
+        {money(isCurrent ? sum.left : sum.total, c)}
+      </div>
+      <div className="dim">{isCurrent ? `из ${money(sum.total, c)} за месяц` : selected < current ? 'было за месяц' : 'предстоит за месяц'}</div>
+      {sum.free !== null && (
+        <div className="income" data-testid="income-line">
+          Доходы {money(sum.income, c)} · Обязательные {money(sum.total, c)} ·{' '}
+          {sum.free >= 0 ? `Свободно ${money(sum.free, c)}` : <span className="warn">Не хватает {money(-sum.free, c)}</span>}
+        </div>
+      )}
+
+      <MonthBars months={months} current={current} selected={selected} currency={c} onSelect={setSelected} />
+
+      <HintCard
+        state={s}
+        current={current}
+        selected={selected}
+        onEditSavings={() => setEditSavings(true)}
+        onHide={() => void run(cal.mutate('PATCH', '', { hintEnabled: false }))}
+      />
+
+      {s.expenses.length === 0 ? (
+        <div className="empty">
+          <p>Добавьте первую трату</p>
+          <p className="dim">Дни рождения, праздники, ипотека, коммуналка — всё, что ждёт впереди.</p>
+          <button className="btn" onClick={onAdd}>
+            Добавить трату
+          </button>
+        </div>
+      ) : sum.categories.length === 0 ? (
+        <p className="dim nothing">В этом месяце трат нет</p>
+      ) : (
+        <div className="list">
+          {sum.categories.map(({ category, total, items }) => (
+            <details key={category.id} data-testid="category" open={open.has(category.id)}>
+              <summary
+                onClick={(e) => {
+                  e.preventDefault();
+                  flip(category.id);
+                }}
+              >
+                <span className="dot" style={{ background: category.color }} />
+                {category.name}
+                <span className="amt">{money(total, c)}</span>
+              </summary>
+              {open.has(category.id) &&
+                items.map((o) => (
+                  <div className={o.paid ? 'item paid' : 'item'} key={o.expense.id}>
+                    <input type="checkbox" className="tick" checked={o.paid} aria-label={`${o.expense.title} оплачено`} onChange={() => toggle(o)} />
+                    <button className="item-body" onClick={() => onOpen(o.expense.id, o.month)}>
+                      <span className="nm">{itemTitle(s, o)}</span>
+                      <span className="dim">{dateText(o.month, o.day)}</span>
+                    </button>
+                    <span className="amt">{money(o.amount, c)}</span>
+                  </div>
+                ))}
+            </details>
+          ))}
+        </div>
+      )}
+
+      {ask && (
+        <Sheet title="Списать из отложенного?" onClose={() => setAsk(null)}>
+          <p className="dim">
+            {itemTitle(s, ask)}: {money(ask.amount, c)}. Отложено {money(s.savings ?? 0, c)}, спишем не больше этого.
+          </p>
+          <div className="sheet-actions">
+            <button className="btn" onClick={() => (setAsk(null), void sendPaid(ask, true, true))}>
+              Списать
+            </button>
+            <button className="btn ghost" onClick={() => (setAsk(null), void sendPaid(ask, true, false))}>
+              Не списывать
+            </button>
+          </div>
+        </Sheet>
+      )}
+      {editSavings && (
+        <SavingsSheet
+          initial={s.savings}
+          onClose={() => setEditSavings(false)}
+          onSave={(amount) => run(cal.mutate('PUT', '/savings', { amount }).then(() => setEditSavings(false)))}
+        />
+      )}
+      {toast && <Toast text={toast} onDone={clearToast} />}
+    </main>
+  );
+}
+
+function SavingsSheet({ initial, onClose, onSave }: { initial: number | null; onClose(): void; onSave(n: number): void }) {
+  const [text, setText] = useState(initial === null ? '' : String(initial));
+  const [err, setErr] = useState<string | null>(null);
+  const submit = () => {
+    const raw = text.replace(/[\s ₽]/g, '');
+    const n = /^\d+$/.test(raw) ? Number(raw) : NaN;
+    if (!(n >= 0 && n <= 1_000_000_000)) return setErr('Введите сумму целым числом');
+    onSave(n);
+  };
+  return (
+    <Sheet title="Сколько уже отложено" onClose={onClose}>
+      <label className="field">
+        <span>Сколько отложено</span>
+        <input inputMode="numeric" value={text} onChange={(e) => (setText(e.target.value), setErr(null))} autoFocus />
+      </label>
+      {err && <p className="warn">{err}</p>}
+      <p className="dim">Одна сумма на весь календарь. Видят и меняют все участники.</p>
+      <div className="sheet-actions">
+        <button className="btn" onClick={submit}>
+          Сохранить
+        </button>
+      </div>
+    </Sheet>
+  );
+}

@@ -1,19 +1,59 @@
-import { useEffect, useState } from 'react';
-import { api } from './lib/api';
+import { go, useRoute } from './lib/router';
+import { TabBar } from './components/TabBar';
+import { Home } from './screens/Home';
+import { useCalendar } from './state/useCalendar';
 
-// Временный экран для проверки хостинга (задача 2 плана). Главный экран заменит его в задаче 8.
 export function App() {
-  const [status, setStatus] = useState('Проверяем связь с сервером…');
-  useEffect(() => {
-    const started = performance.now();
-    api<{ ok: boolean }>('/api/health')
-      .then(() => setStatus(`Сервер и база отвечают, ${Math.round(performance.now() - started)} мс`))
-      .catch(() => setStatus('Сервер или база не отвечает'));
-  }, []);
+  const cal = useCalendar();
+  const route = useRoute();
+
+  if (!cal.state)
+    return (
+      <main className="status">
+        {cal.error ? (
+          <>
+            <p>{cal.error}</p>
+            <button className="btn" onClick={() => void cal.reload()}>
+              Повторить
+            </button>
+          </>
+        ) : (
+          <p className="dim">Загружаем…</p>
+        )}
+      </main>
+    );
+
+  const state = cal.state;
+  let screen;
+  if (route.expense) screen = <main className="status dim">Форма траты появится в следующей задаче.</main>;
+  else if (route.tab === 'home')
+    screen = (
+      <Home
+        cal={{ ...cal, state }}
+        onAdd={() => go({ tab: 'home', expense: 'new' })}
+        onOpen={(id, month) => go({ tab: 'home', expense: { id, month } })}
+      />
+    );
+  else screen = <main className="status dim">Раздел появится в следующей задаче.</main>;
+
   return (
-    <main style={{ font: '16px/1.4 system-ui, sans-serif', padding: 24 }}>
-      <h1 style={{ fontSize: 22 }}>Календарь расходов</h1>
-      <p>{status}</p>
-    </main>
+    <div className="screen">
+      <header className="top">
+        <b>{state.name}</b>
+      </header>
+      {screen}
+      {!route.expense && (
+        <>
+          {route.tab === 'home' && state.expenses.length > 0 && (
+            <div className="foot">
+              <button className="btn" onClick={() => go({ tab: 'home', expense: 'new' })}>
+                Добавить трату
+              </button>
+            </div>
+          )}
+          <TabBar active={route.tab} onSelect={(tab) => go({ tab })} />
+        </>
+      )}
+    </div>
   );
 }
