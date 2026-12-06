@@ -12,6 +12,10 @@ export interface Env {
   DATABASE_URL: string;
   /** Имя бота без @ (переменная в wrangler.jsonc). */
   BOT_USERNAME: string;
+  /** Секрет вебхука бота (wrangler secret put WEBHOOK_SECRET). */
+  WEBHOOK_SECRET: string;
+  /** Номера Telegram администраторов через запятую (vars в wrangler.jsonc). */
+  ADMIN_IDS: string;
 }
 
 export default {
@@ -23,6 +27,8 @@ export default {
       botUsername: env.BOT_USERNAME,
       now: () => Math.floor(Date.now() / 1000),
       bot: telegramBotApi(env.BOT_TOKEN),
+      webhookSecret: env.WEBHOOK_SECRET ?? '',
+      adminIds: (env.ADMIN_IDS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
     });
     return handle(req);
   },

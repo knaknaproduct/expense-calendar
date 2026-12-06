@@ -10,7 +10,7 @@ let deps: Deps;
 
 beforeAll(async () => {
   db = await pgliteSql();
-  deps = { withSql: (fn) => fn(db), botToken: '1:test', botUsername: 'test_bot', now: () => NOW, bot: fakeBot().api };
+  deps = { withSql: (fn) => fn(db), botToken: '1:test', botUsername: 'test_bot', now: () => NOW, bot: fakeBot().api, webhookSecret: 'x', adminIds: [] };
 }, 60_000);
 afterAll(() => db.close());
 

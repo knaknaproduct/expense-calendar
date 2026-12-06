@@ -4,7 +4,8 @@
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
   // Имя бота без @: из него строятся ссылки-приглашения t.me/<бот>?startapp=inv_…
-  "vars": { "BOT_USERNAME": "CHANGE_ME_bot" },
+  // ADMIN_IDS — ваш номер Telegram (цифры), через запятую: им доступна команда /refund.
+  "vars": { "BOT_USERNAME": "CHANGE_ME_bot", "ADMIN_IDS": "" },
   // Рассылка напоминаний (worker/index.ts, scheduled).
   "triggers": { "crons": ["*/10 * * * *"] },
   "assets": {

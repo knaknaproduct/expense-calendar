@@ -40,6 +40,8 @@ export function devApi(): Plugin {
     botUsername: 'dev_bot',
     now: () => Math.floor(Date.now() / 1000),
     bot: devBot,
+    webhookSecret: '',
+    adminIds: [],
   });
   return {
     name: 'dev-api',

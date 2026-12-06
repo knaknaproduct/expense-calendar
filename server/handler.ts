@@ -1,6 +1,7 @@
 import { verifyInitData } from './auth';
 import { getBilling, postCancel, postInvoice, postTrial } from './billing';
 import type { BotApi } from './botApi';
+import { handleUpdate } from './webhook';
 import { HttpError, json, routeOf } from './http';
 import type { Sql } from './sql';
 import { createExpense, deleteExpense, patchExpense, putHidden, setPaid } from './expenses';
@@ -19,6 +20,10 @@ export type Deps = {
   /** Текущее время, секунды. */
   now: () => number;
   bot: BotApi;
+  /** Секрет вебхука (заголовок X-Telegram-Bot-Api-Secret-Token); пустой — вебхук закрыт. */
+  webhookSecret: string;
+  /** Номера Telegram, которым доступна команда /refund. */
+  adminIds: string[];
 };
 
 async function health(deps: Deps): Promise<Response> {
@@ -28,6 +33,26 @@ async function health(deps: Deps): Promise<Response> {
   } catch (e) {
     console.error('health: база недоступна', e);
     return json(503, { ok: false, db: false });
+  }
+}
+
+function sameSecret(a: string, b: string): boolean {
+  if (!a || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+async function webhook(req: Request, deps: Deps): Promise<Response> {
+  if (!sameSecret(deps.webhookSecret, req.headers.get('x-telegram-bot-api-secret-token') ?? '')) return json(401, { error: 'Нет авторизации' });
+  const update = await req.json().catch(() => null);
+  if (!update || typeof update !== 'object') return json(200, {});
+  try {
+    await deps.withSql((sql) => handleUpdate(sql, { bot: deps.bot, botUsername: deps.botUsername, adminIds: deps.adminIds, now: deps.now() }, update));
+    return json(200, {});
+  } catch (e) {
+    console.error('webhook: ошибка, Telegram повторит', e instanceof Error ? e.message : 'unknown');
+    return json(500, { error: 'Внутренняя ошибка' });
   }
 }
 
@@ -78,6 +103,7 @@ export function makeHandler(deps: Deps): (req: Request) => Promise<Response> {
     try {
       const path = routeOf(req).join('/');
       if (req.method === 'GET' && path === 'health') return await health(deps);
+      if (req.method === 'POST' && path === 'bot/webhook') return await webhook(req, deps);
 
       const tg = await verifyInitData(req.headers.get('x-init-data') ?? '', deps.botToken, deps.now());
       if (!tg) throw new HttpError(401, 'Нет авторизации');

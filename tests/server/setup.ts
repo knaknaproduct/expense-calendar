@@ -5,6 +5,8 @@ import { fakeBot } from './fakeBot';
 
 export const TOKEN = '1:test';
 export const NOW = 1_796_300_000; // 3 декабря 2026
+export const WEBHOOK_SECRET = 'test-webhook-secret';
+export const ADMIN_TG = '999';
 
 export type Call = (method: string, path: string, body?: unknown) => Promise<{ status: number; data: any }>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -16,7 +18,7 @@ export async function setup() {
   const db = await pgliteSql();
   const clock = { now: NOW };
   const bot = fakeBot();
-  const handle = makeHandler({ withSql: (fn) => fn(db), botToken: TOKEN, botUsername: 'test_bot', now: () => clock.now, bot: bot.api });
+  const handle = makeHandler({ withSql: (fn) => fn(db), botToken: TOKEN, botUsername: 'test_bot', now: () => clock.now, bot: bot.api, webhookSecret: WEBHOOK_SECRET, adminIds: [ADMIN_TG] });
   const as =
     (id: number, opts: { startParam?: string; tz?: string; allowsWrite?: boolean } = {}): Call =>
     async (method, path, body) => {
