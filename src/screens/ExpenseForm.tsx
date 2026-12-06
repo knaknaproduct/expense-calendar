@@ -3,6 +3,7 @@ import { occurrence } from '../../shared/calc';
 import { nextYearly } from '../../shared/months';
 import type { CalendarState, Every, Expense, ExpenseInput, Kind, Month } from '../../shared/types';
 import { Sheet } from '../components/Sheet';
+import type { ExpenseTarget } from '../lib/router';
 import { ApiError } from '../lib/api';
 import { amountText, parseAmount } from '../lib/parseAmount';
 import type { CalendarApi } from '../state/useCalendar';
@@ -100,14 +101,15 @@ type Problem = { text: string; retry?: () => Promise<unknown> };
 
 export function ExpenseForm(props: {
   cal: CalendarApi & { state: CalendarState };
-  target: { id: string; month: Month } | 'new';
+  target: ExpenseTarget;
   onDone(): void;
 }) {
   const { cal, target, onDone } = props;
   const s = cal.state;
-  const editing = target !== 'new';
+  const editing = typeof target === 'object' && 'id' in target;
   const expense = editing ? (s.expenses.find((e) => e.id === target.id) ?? null) : null;
   const atMonth = editing ? target.month : cal.current;
+  const forPerson = typeof target === 'object' && 'person' in target ? target.person : '';
   const newId = useRef(crypto.randomUUID());
   const busy = useRef(false);
 
@@ -115,7 +117,7 @@ export function ExpenseForm(props: {
   const [f, setF] = useState<Fields>(
     () =>
       original ?? {
-        kind: 'gift', personId: '', title: '', day: '', giftMonth: '', every: EVERY.gift, categoryId: defaultCategory(s, 'gift'),
+        kind: 'gift', personId: forPerson, title: '', day: '', giftMonth: '', every: EVERY.gift, categoryId: defaultCategory(s, 'gift'),
         firstMonth: cal.current, lastMonth: '', amount: '', remind: REMIND.gift,
       },
   );

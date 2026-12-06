@@ -120,3 +120,25 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 .btn.danger { color: var(--danger); }
 .btn.danger-fill { background: var(--danger); color: #fff; }
 .screen:has(.form) { padding-bottom: 24px; }
+
+/* Люди и настройки */
+.screen-title { font-size: 22px; margin-bottom: 8px; }
+.sec { margin: 20px 2px 0; font-size: 14px; color: var(--dim); }
+.list .row { display: flex; align-items: center; gap: 10px; padding: 11px 14px; min-height: 48px; width: 100%; text-align: left; }
+.list .row + .row { border-top: 1px solid var(--line); }
+.row select.amt { font: inherit; color: var(--dim); background: none; border: 0; text-align: right; max-width: 60%; }
+.sw { margin-left: auto; width: 46px; height: 28px; border-radius: 14px; background: color-mix(in srgb, var(--dim) 45%, var(--card)); flex: none; padding: 3px; }
+.sw::after { content: ''; display: block; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+[aria-checked='true'] > .sw { background: var(--act); }
+[aria-checked='true'] > .sw::after { transform: translateX(18px); }
+.who { display: grid; min-width: 0; font-weight: 400; }
+.who b { font-weight: 600; }
+.person-body { padding: 0 14px 10px; display: grid; }
+.occasion { display: grid; grid-template-columns: 1fr auto; padding: 8px 0; column-gap: 10px; }
+.occasion .amt { grid-row: 1 / span 2; grid-column: 2; align-self: center; }
+.row-actions { display: flex; gap: 16px; flex-wrap: wrap; padding-top: 6px; font-size: 14px; }
+.link.danger { color: var(--danger); }
+.colors { display: flex; gap: 10px; flex-wrap: wrap; }
+.colors input { appearance: none; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; margin: 0; border: 3px solid transparent; }
+.colors input:checked { border-color: var(--card); box-shadow: 0 0 0 2px var(--ink); }
+.btn:disabled { opacity: 0.5; cursor: default; }

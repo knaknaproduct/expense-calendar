@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { cleanup, render } from '@testing-library/react';
 import { vi } from 'vitest';
 import { App } from '../../src/App';
 import { resetRouter } from '../../src/lib/router';
@@ -46,6 +46,7 @@ export function renderApp(state: CalendarState, opts: { now?: string; routes?: R
 }
 
 export function cleanupApp() {
+  cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   delete window.Telegram;

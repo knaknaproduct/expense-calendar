@@ -2,6 +2,8 @@ import { back, go, useRoute } from './lib/router';
 import { TabBar } from './components/TabBar';
 import { ExpenseForm } from './screens/ExpenseForm';
 import { Home } from './screens/Home';
+import { People } from './screens/People';
+import { Settings } from './screens/Settings';
 import { useCalendar } from './state/useCalendar';
 
 export function App() {
@@ -27,7 +29,7 @@ export function App() {
   const state = cal.state;
   let screen;
   if (route.expense)
-    screen = <ExpenseForm key={route.expense === 'new' ? 'new' : `${route.expense.id}:${route.expense.month}`} cal={{ ...cal, state }} target={route.expense} onDone={back} />;
+    screen = <ExpenseForm key={JSON.stringify(route.expense)} cal={{ ...cal, state }} target={route.expense} onDone={back} />;
   else if (route.tab === 'home')
     screen = (
       <Home
@@ -36,7 +38,15 @@ export function App() {
         onOpen={(id, month) => go({ tab: 'home', expense: { id, month } })}
       />
     );
-  else screen = <main className="status dim">Раздел появится в следующей задаче.</main>;
+  else if (route.tab === 'people')
+    screen = (
+      <People
+        cal={{ ...cal, state }}
+        onAddFor={(person) => go({ tab: 'people', expense: { person } })}
+        onOpen={(id, month) => go({ tab: 'people', expense: { id, month } })}
+      />
+    );
+  else screen = <Settings cal={{ ...cal, state }} />;
 
   return (
     <div className="screen">

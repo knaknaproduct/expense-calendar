@@ -3,8 +3,10 @@ import type { Month } from '../../shared/types';
 import { tg } from './telegram';
 
 export type Tab = 'home' | 'people' | 'settings';
-/** Экраны: вкладки и форма траты поверх них (new — без id). */
-export type Route = { tab: Tab; expense?: { id: string; month: Month } | 'new' };
+/** Форма траты: изменить, новая, новый подарок человеку. */
+export type ExpenseTarget = { id: string; month: Month } | 'new' | { person: string };
+/** Экраны: вкладки и форма траты поверх них. */
+export type Route = { tab: Tab; expense?: ExpenseTarget };
 
 let current: Route = { tab: 'home' };
 const listeners = new Set<() => void>();
