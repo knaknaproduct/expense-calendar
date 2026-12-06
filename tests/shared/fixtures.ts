@@ -32,6 +32,7 @@ export function demoState(): CalendarState {
   return {
     id: 'cal',
     me: 'u-me',
+    myReminders: true,
     members: [{ userId: 'u-me', name: 'Ник', role: 'owner' }],
     name: 'Семья',
     currency: 'RUB',

@@ -5,7 +5,8 @@ import { createExpense, deleteExpense, patchExpense, putHidden, setPaid } from '
 import { acceptInvite, createInvite, listInvites, previewInvite, revokeInvite } from './invites';
 import { deleteCalendar, deleteMember, postCalendar, putOwner } from './members';
 import { categoriesRoute, patchCalendar, peopleRoute, putSavings } from './lists';
-import { ensureUser, listCalendars, loadState, type Ctx } from './state';
+import { patchMe, profile, putReminders } from './reminderSettings';
+import { ensureUser, loadState, type Ctx } from './state';
 
 export type Deps = {
   /** Даёт доступ к базе на время одного запроса. */
@@ -29,10 +30,8 @@ async function health(deps: Deps): Promise<Response> {
 
 async function route(ctx: Ctx, req: Request, r: string[], deps: Deps): Promise<Response> {
   const { sql, userId } = ctx;
-  if (req.method === 'GET' && r.length === 1 && r[0] === 'me') {
-    const [user] = await sql.query<{ name: string }>('select name from users where id = $1', [userId]);
-    return json(200, { name: user.name, calendars: await listCalendars(sql, userId) });
-  }
+  if (r.length === 1 && r[0] === 'me' && req.method === 'GET') return json(200, await profile(sql, userId));
+  if (r.length === 1 && r[0] === 'me' && req.method === 'PATCH') return json(200, await patchMe(ctx, req));
   if (r[0] === 'invites' && r.length === 2 && req.method === 'GET') return json(200, await previewInvite(ctx, r[1]));
   if (r[0] === 'invites' && r.length === 3 && r[2] === 'accept' && req.method === 'POST') return json(200, await acceptInvite(ctx, r[1]));
   if (r[0] === 'calendars' && r[2] === 'invites') {
@@ -52,6 +51,7 @@ async function route(ctx: Ctx, req: Request, r: string[], deps: Deps): Promise<R
     const m_ = req.method;
     if (r.length === 2 && m_ === 'GET') return json(200, await loadState(sql, userId, cal));
     if (r.length === 2 && m_ === 'PATCH') return json(200, await patchCalendar(ctx, cal, req));
+    if (r.length === 3 && part === 'reminders' && m_ === 'PUT') return json(200, await putReminders(ctx, cal, req));
     if (r.length === 3 && part === 'savings' && m_ === 'PUT') return json(200, await putSavings(ctx, cal, req));
     if (part === 'categories' && r.length <= 4) return json(200, await categoriesRoute(ctx, cal, req, id));
     if (part === 'people' && r.length <= 4) return json(200, await peopleRoute(ctx, cal, req, id));
@@ -75,7 +75,7 @@ export function makeHandler(deps: Deps): (req: Request) => Promise<Response> {
       const tg = await verifyInitData(req.headers.get('x-init-data') ?? '', deps.botToken, deps.now());
       if (!tg) throw new HttpError(401, 'Нет авторизации');
       return await deps.withSql(async (sql) => {
-        const ctx: Ctx = { sql, userId: await ensureUser(sql, tg), now: deps.now() };
+        const ctx: Ctx = { sql, userId: await ensureUser(sql, { ...tg, timeZone: req.headers.get('x-tz') ?? undefined }), now: deps.now() };
         return route(ctx, req, routeOf(req), deps);
       });
     } catch (e) {

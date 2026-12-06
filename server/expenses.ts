@@ -1,4 +1,5 @@
 // Траты: создание, изменение, удаление, отметка «оплачено» (описание, 5.4–5.6).
+import { resetChecked } from './reminderSettings';
 import { occurrence } from '../shared/calc';
 import { LIMITS } from '../shared/limits';
 import { addMonths } from '../shared/months';
@@ -59,6 +60,7 @@ export async function createExpense(ctx: Ctx, cal: string, req: Request): Promis
     await insertExpense(tx, cal, id, input, ctx.userId);
     await setHidden(tx, id, hiddenFrom);
   });
+  await resetChecked(ctx.sql, cal);
   return loadState(ctx.sql, ctx.userId, cal);
 }
 
@@ -117,6 +119,7 @@ export async function patchExpense(ctx: Ctx, cal: string, id: string, req: Reque
     } else throw bad('Укажите: только этот месяц или этот и следующие');
     await tx.query('update expenses set version = version + 1 where id = $1', [id]);
   });
+  await resetChecked(ctx.sql, cal);
   return loadState(ctx.sql, ctx.userId, cal);
 }
 
@@ -200,5 +203,6 @@ export async function putHidden(ctx: Ctx, cal: string, id: string, req: Request)
     const [row] = await tx.query<{ created_by: string | null }>('select created_by from expenses where id = $1', [id]);
     await setHidden(tx, id, await checkHidden(tx, cal, row.created_by, b.userIds));
   });
+  await resetChecked(ctx.sql, cal); // снятое скрытие открывает запись для напоминаний
   return loadState(ctx.sql, ctx.userId, cal);
 }

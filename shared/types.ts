@@ -64,6 +64,8 @@ export interface CalendarState {
   me: string;
   /** Участники по дате вступления. */
   members: Member[];
+  /** «Мои напоминания» в этом календаре. */
+  myReminders: boolean;
   id: string;
   name: string;
   currency: Currency;

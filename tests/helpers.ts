@@ -2,7 +2,7 @@
 /** Подписывает initData так же, как Telegram (Web Crypto). */
 export async function signInitData(
   token: string,
-  user: { id: number; first_name: string; username?: string },
+  user: { id: number; first_name: string; username?: string; allows_write_to_pm?: boolean },
   authDate: number,
   extra: Record<string, string> = {},
 ): Promise<string> {

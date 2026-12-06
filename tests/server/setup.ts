@@ -16,10 +16,12 @@ export async function setup() {
   const clock = { now: NOW };
   const handle = makeHandler({ withSql: (fn) => fn(db), botToken: TOKEN, botUsername: 'test_bot', now: () => clock.now });
   const as =
-    (id: number, opts: { startParam?: string } = {}): Call =>
+    (id: number, opts: { startParam?: string; tz?: string; allowsWrite?: boolean } = {}): Call =>
     async (method, path, body) => {
       const extra: Record<string, string> = opts.startParam ? { start_param: opts.startParam } : {};
-      const headers: Record<string, string> = { 'x-init-data': await signInitData(TOKEN, { id, first_name: `U${id}` }, clock.now, extra) };
+      const user = opts.allowsWrite === undefined ? { id, first_name: `U${id}` } : { id, first_name: `U${id}`, allows_write_to_pm: opts.allowsWrite };
+      const headers: Record<string, string> = { 'x-init-data': await signInitData(TOKEN, user, clock.now, extra) };
+      if (opts.tz !== undefined) headers['x-tz'] = opts.tz;
       if (body !== undefined) headers['content-type'] = 'application/json';
       const res = await handle(new Request(`http://x${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }));
       const text = await res.text();

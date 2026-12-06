@@ -1,4 +1,5 @@
 // Пользователь, участие в календаре и чтение календаря целиком.
+import { validTimeZone } from '../shared/days';
 import { DEFAULT_CATEGORIES } from '../shared/limits';
 import { visibleTo } from './hidden';
 import type { CalendarState, Currency, Every, Expense, Kind, Member, Role } from '../shared/types';
@@ -25,7 +26,19 @@ export async function createCalendar(sql: Sql, userId: string, name: string): Pr
  * Одновременные первые запросы: вставка входа проигравшего ждёт победителя и ничего не вставляет,
  * его транзакция откатывается, и он читает номер победителя.
  */
-export async function ensureUser(sql: Sql, tg: { id: number; first_name: string; startParam?: string }): Promise<string> {
+export async function ensureUser(
+  sql: Sql,
+  tg: { id: number; first_name: string; startParam?: string; allowsWrite?: boolean; timeZone?: string },
+): Promise<string> {
+  const id = await findOrCreateUser(sql, tg);
+  // Пояс и разрешение писать нужны рассылке (описание, 5.8). Разрешение здесь только включается.
+  if (tg.timeZone && validTimeZone(tg.timeZone))
+    await sql.query('update users set timezone = $2 where id = $1 and timezone is distinct from $2', [id, tg.timeZone]);
+  if (tg.allowsWrite) await sql.query('update users set bot_allowed = true where id = $1 and not bot_allowed', [id]);
+  return id;
+}
+
+async function findOrCreateUser(sql: Sql, tg: { id: number; first_name: string; startParam?: string }): Promise<string> {
   const externalId = String(tg.id);
   const name = [...tg.first_name.trim()].slice(0, 60).join('');
   const find = async () => {
@@ -82,6 +95,7 @@ const iso = (v: unknown): string | null => (v === null || v === undefined ? null
 /** Календарь целиком, как его видит пользователь. */
 export async function loadState(sql: Sql, userId: string, calendarId: string): Promise<CalendarState> {
   const role = await requireMember(sql, userId, calendarId);
+  const [mine] = await sql.query<{ reminders: boolean }>('select reminders from members where calendar_id = $1 and user_id = $2', [calendarId, userId]);
   const [cal] = await sql.query<{ name: string; currency: Currency; hint_enabled: boolean; savings: number | null; savings_updated_at: unknown }>(
     'select name, currency, hint_enabled, savings, savings_updated_at from calendars where id = $1',
     [calendarId],
@@ -138,7 +152,7 @@ export async function loadState(sql: Sql, userId: string, calendarId: string): P
   }
 
   return {
-    id: calendarId, me: userId, members, name: cal.name, currency: cal.currency, role, hintEnabled: cal.hint_enabled,
+    id: calendarId, me: userId, members, myReminders: mine.reminders, name: cal.name, currency: cal.currency, role, hintEnabled: cal.hint_enabled,
     savings: cal.savings, savingsUpdatedAt: iso(cal.savings_updated_at), categories, people, expenses,
   };
 }

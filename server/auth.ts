@@ -4,6 +4,8 @@ export interface TgUser {
   id: number;
   first_name: string;
   startParam?: string;
+  /** Разрешил ли боту писать (`allows_write_to_pm`). */
+  allowsWrite?: boolean;
 }
 
 const enc = new TextEncoder();
@@ -57,6 +59,7 @@ export async function verifyInitData(
     const user = JSON.parse(params.get('user') ?? 'null');
     if (!user || typeof user.id !== 'number' || typeof user.first_name !== 'string') return null;
     const out: TgUser = { id: user.id, first_name: user.first_name };
+    if (user.allows_write_to_pm === true) out.allowsWrite = true;
     const sp = params.get('start_param');
     if (sp) out.startParam = sp;
     return out;
