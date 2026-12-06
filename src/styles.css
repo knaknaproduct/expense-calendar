@@ -167,3 +167,13 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 .paid-status { margin: 0 0 12px; }
 .paid-buy { display: grid; gap: 8px; margin: 16px 0 8px; }
 .paid-note { margin: 8px 2px 0; font-size: 13px; }
+
+/* Учёт трат */
+.foot.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.foot.two .btn { padding: 12px 6px; font-size: 14px; white-space: nowrap; }
+.btn.ghost-fill { background: var(--ground); color: var(--link); }
+.pvf { padding: 4px 14px 8px 34px; font-size: 13px; }
+.pvf .over { color: var(--danger); }
+.facts-link { margin-top: 12px; }
+.fact-name { flex: 1; min-width: 0; }
+.fact-name > .note { display: block; font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }

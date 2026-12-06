@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { monthSummary, type Occurrence } from '../../shared/calc';
+import { planVsFact } from '../../shared/facts';
 import { PAID_AHEAD_MONTHS, plural } from '../../shared/limits';
 import { addMonths } from '../../shared/months';
 import type { CalendarState, Month } from '../../shared/types';
@@ -8,7 +9,7 @@ import { MonthBars } from '../components/MonthBars';
 import { SavingsSheet } from '../components/SavingsSheet';
 import { Sheet } from '../components/Sheet';
 import { Toast } from '../components/Toast';
-import { dateText, money, monthTitle } from '../lib/format';
+import { dateText, money, monthName, monthTitle } from '../lib/format';
 import type { CalendarApi } from '../state/useCalendar';
 
 /** Месяцев в ленте до и после текущего (бесплатный обзор, описание 5.13). */
@@ -19,7 +20,7 @@ const itemTitle = (s: CalendarState, o: Occurrence) => {
   return person ? `${person.name}, ${o.expense.title}` : o.expense.title;
 };
 
-export function Home(props: { cal: CalendarApi & { state: CalendarState }; onAdd(): void; onOpen(id: string, month: Month): void; onUpgrade(): void }) {
+export function Home(props: { cal: CalendarApi & { state: CalendarState }; onAdd(): void; onOpen(id: string, month: Month): void; onUpgrade(): void; onFacts(month: Month): void }) {
   const { cal, onAdd, onOpen } = props;
   const { state: s, current } = cal;
   const [selected, setSelected] = useState(current);
@@ -64,6 +65,10 @@ export function Home(props: { cal: CalendarApi & { state: CalendarState }; onAdd
 
   const isCurrent = selected === current;
   const more = PAID_AHEAD_MONTHS - s.entitlements.aheadMonths;
+  // «План и факт» — в платной версии или если в месяце уже есть записи (после конца срока они видны).
+  const monthFacts = s.facts.filter((f) => f.date.startsWith(selected)).length;
+  const showFacts = s.entitlements.paid.includes('facts') || monthFacts > 0;
+  const pvf = new Map(showFacts ? planVsFact(s, selected).map((r) => [r.categoryId, r]) : []);
   return (
     <main className="home">
       <div className="dim">{monthTitle(selected)}</div>
@@ -118,6 +123,7 @@ export function Home(props: { cal: CalendarApi & { state: CalendarState }; onAdd
                 {category.name}
                 <span className="amt">{money(total, c)}</span>
               </summary>
+              {open.has(category.id) && pvf.has(category.id) && <PlanLine r={pvf.get(category.id)!} c={c} />}
               {open.has(category.id) &&
                 items.map((o) => (
                   <div className={o.paid ? 'item paid' : 'item'} key={o.expense.id}>
@@ -159,6 +165,15 @@ export function Home(props: { cal: CalendarApi & { state: CalendarState }; onAdd
         </div>
       )}
 
+      {showFacts && (
+        <div className="list facts-link">
+          <button className="row" onClick={() => props.onFacts(selected)}>
+            Записи за {monthName(selected)}
+            <span className="amt dim">{monthFacts}</span>
+          </button>
+        </div>
+      )}
+
       {ask && (
         <Sheet title="Списать из отложенного?" onClose={() => setAsk(null)}>
           <p className="dim">
@@ -183,5 +198,19 @@ export function Home(props: { cal: CalendarApi & { state: CalendarState }; onAdd
       )}
       {toast && <Toast text={toast} onDone={clearToast} />}
     </main>
+  );
+}
+
+function PlanLine({ r, c }: { r: { plan: number; spent: number; over: number }; c: CalendarState['currency'] }) {
+  return (
+    <div className="pvf dim" data-testid="pvf">
+      План {money(r.plan, c)} · Потрачено {money(r.spent, c)}
+      {r.over > 0 && (
+        <>
+          {' · '}
+          <span className="over">Сверх плана {money(r.over, c)}</span>
+        </>
+      )}
+    </div>
   );
 }

@@ -168,3 +168,18 @@ test('пробный: кнопка у владельца → POST …/trial, к�
   expect(await screen.findByText('Пробный период до 17 декабря 2026')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Попробовать 14 дней бесплатно' })).not.toBeInTheDocument();
 });
+
+test('StrictMode: после пробного кнопки покупки снова доступны', async () => {
+  let billing: Billing = { ...FREE, trialAvailable: true };
+  renderApp(demoState(), {
+    strict: true,
+    routes: {
+      'GET /api/calendars/cal/billing': () => billing,
+      'POST /api/calendars/cal/trial': () => ((billing = { ...FREE, trialUntil: '2026-12-17T12:00:00.000Z' }), demoState()),
+    },
+  });
+  await openPaid();
+  fireEvent.click(screen.getByRole('button', { name: 'Попробовать 14 дней бесплатно' }));
+  await screen.findByText('Пробный период до 17 декабря 2026');
+  await waitFor(() => expect(screen.getByRole('button', { name: YEAR })).toBeEnabled());
+});

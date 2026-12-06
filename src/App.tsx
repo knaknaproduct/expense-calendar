@@ -9,6 +9,8 @@ import { TabBar } from './components/TabBar';
 import { ExpenseForm } from './screens/ExpenseForm';
 import { Home } from './screens/Home';
 import { People } from './screens/People';
+import { FactSheet, canRecord } from './components/FactSheet';
+import { MonthFacts } from './screens/MonthFacts';
 import { Paid } from './screens/Paid';
 import { Settings } from './screens/Settings';
 import { useCalendar } from './state/useCalendar';
@@ -17,6 +19,7 @@ export function App() {
   const cal = useCalendar();
   const route = useRoute();
   const [switcher, setSwitcher] = useState(false);
+  const [newFact, setNewFact] = useState(false);
   // Приглашение показываем один раз за запуск.
   const [invite, setInvite] = useState(() => (tg.startParam.startsWith('inv_') ? tg.startParam.slice(4) : null));
   const clearNotice = cal.clearNotice;
@@ -49,6 +52,7 @@ export function App() {
   const state = cal.state;
   let screen;
   if (route.paid) screen = <Paid cal={{ ...cal, state }} />;
+  else if (route.facts) screen = <MonthFacts cal={{ ...cal, state }} month={route.facts} />;
   else if (route.expense)
     screen = <ExpenseForm key={JSON.stringify(route.expense)} cal={{ ...cal, state }} target={route.expense} onDone={back} />;
   else if (route.tab === 'home')
@@ -57,6 +61,7 @@ export function App() {
         cal={{ ...cal, state }}
         onAdd={() => go({ tab: 'home', expense: 'new' })}
         onUpgrade={() => go({ tab: 'home', paid: true })}
+        onFacts={(month) => go({ tab: 'home', facts: month })}
         onOpen={(id, month) => go({ tab: 'home', expense: { id, month } })}
       />
     );
@@ -80,12 +85,16 @@ export function App() {
       {switcher && <CalendarSwitcher cal={cal} onClose={() => setSwitcher(false)} />}
       {notice}
       {screen}
-      {!route.expense && !route.paid && (
+      {newFact && <FactSheet cal={{ ...cal, state }} fact={null} onClose={() => setNewFact(false)} />}
+      {!route.expense && !route.paid && !route.facts && (
         <>
           {route.tab === 'home' && state.expenses.length > 0 && (
-            <div className="foot">
+            <div className="foot two">
               <button className="btn" onClick={() => go({ tab: 'home', expense: 'new' })}>
                 Добавить трату
+              </button>
+              <button className="btn ghost-fill" onClick={() => (canRecord(state) ? setNewFact(true) : go({ tab: 'home', paid: true }))}>
+                Записать трату
               </button>
             </div>
           )}

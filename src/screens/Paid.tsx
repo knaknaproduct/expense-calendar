@@ -63,7 +63,10 @@ export function Paid({ cal }: { cal: Cal }) {
   const [toast, setToast] = useState<string | null>(null);
   const clearToast = useCallback(() => setToast(null), []);
   const alive = useRef(true);
-  useEffect(() => () => void (alive.current = false), []);
+  useEffect(() => {
+    alive.current = true; // StrictMode монтирует эффекты дважды
+    return () => void (alive.current = false);
+  }, []);
   useEffect(() => void load().catch((e: Error) => setToast(e.message)), [load]);
 
   /** Бот подтверждает оплату отдельно: ждём, пока сервер увидит новый срок. */

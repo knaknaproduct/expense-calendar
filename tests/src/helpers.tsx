@@ -1,4 +1,5 @@
 import { cleanup, render } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { vi } from 'vitest';
 import { App } from '../../src/App';
 import { resetRouter } from '../../src/lib/router';
@@ -42,6 +43,8 @@ export function renderApp(
     billing?: Billing;
     /** Что ответит Telegram на openInvoice. */
     openInvoice?: (url: string) => string;
+    /** Как в main.tsx: эффекты монтируются дважды. */
+    strict?: boolean;
   } = {},
 ) {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -99,7 +102,7 @@ export function renderApp(
       return v === null ? new Response(null, { status: 204 }) : new Response(JSON.stringify(v), { status: method === 'POST' && url.pathname === '/api/calendars' ? 201 : 200 });
     }),
   );
-  const view = render(<App />);
+  const view = render(opts.strict ? <StrictMode><App /></StrictMode> : <App />);
   return { ...view, calls, tzs, server, openTelegramLink, requestWriteAccess, openInvoice, mutations: () => calls.filter((c) => c.method !== 'GET') };
 }
 
