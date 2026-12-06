@@ -156,6 +156,7 @@ export function ExpenseForm(props: {
     setProblem(null);
     try {
       await request();
+      if (f.kind !== 'income' && f.remind.length > 0) cal.askWriteAccess();
       onDone();
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) {

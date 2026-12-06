@@ -4,6 +4,7 @@ import type { CalendarState, Category, Currency } from '../../shared/types';
 import { SavingsSheet } from '../components/SavingsSheet';
 import { Sheet } from '../components/Sheet';
 import { MembersSection } from '../components/MembersSection';
+import { RemindersSection } from '../components/RemindersSection';
 import { Toast } from '../components/Toast';
 import { dateText, money } from '../lib/format';
 import { monthOf } from '../../shared/months';
@@ -48,6 +49,7 @@ export function Settings({ cal }: { cal: CalendarApi & { state: CalendarState } 
             </span>
           </button>
         )}
+        <RemindersSection cal={cal} onError={setToast} />
         <label className="row">
           Валюта
           <select className="amt" value={s.currency} onChange={(e) => setCurrency(e.target.value as Currency)}>

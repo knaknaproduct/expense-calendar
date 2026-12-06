@@ -5,6 +5,7 @@ import { resetRouter } from '../../src/lib/router';
 import type { CalendarState, Role } from '../../shared/types';
 
 export type Calls = { method: string; path: string; body: unknown }[];
+export type Profile = { remindHour: number; botAllowed: boolean };
 type Reply = unknown | ((body: unknown, url: URL) => unknown);
 type Listed = { id: string; name: string; role: Role };
 
@@ -23,22 +24,30 @@ export function renderApp(
     others?: Record<string, CalendarState>;
     startParam?: string;
     shareLink?: (url: string) => void;
+    /** Ответ сервера о напоминаниях; по умолчанию бот может писать. */
+    profile?: Profile;
+    /** Что ответит Telegram на requestWriteAccess. */
+    writeAccess?: boolean;
   } = {},
 ) {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(opts.now ?? '2026-12-03T12:00:00'));
   const openTelegramLink = vi.fn(opts.shareLink ?? (() => undefined));
+  const requestWriteAccess = vi.fn((cb?: (ok: boolean) => void) => cb?.(opts.writeAccess ?? false));
   window.Telegram = {
-    WebApp: { initData: 'x', initDataUnsafe: { start_param: opts.startParam }, ready: vi.fn(), expand: vi.fn(), openTelegramLink },
+    WebApp: { initData: 'x', initDataUnsafe: { start_param: opts.startParam }, ready: vi.fn(), expand: vi.fn(), openTelegramLink, requestWriteAccess },
   } as never;
   resetRouter();
 
   const calls: Calls = [];
+  /** Заголовок x-tz каждого запроса, по порядку. */
+  const tzs: (string | null)[] = [];
   const server = {
     state,
     others: { ...(opts.others ?? {}) },
     calendars: opts.calendars ?? [{ id: state.id, name: state.name, role: state.role }],
     fail: opts.fail ?? false,
+    profile: { ...(opts.profile ?? { remindHour: 10, botAllowed: true }) },
   };
   vi.stubGlobal(
     'fetch',
@@ -47,6 +56,7 @@ export function renderApp(
       const method = init.method ?? 'GET';
       const body = typeof init.body === 'string' ? JSON.parse(init.body) : undefined;
       calls.push({ method, path: url.pathname + url.search, body });
+      tzs.push(new Headers(init.headers).get('x-tz'));
       if (server.fail) return new Response(JSON.stringify({ error: 'Сервер недоступен' }), { status: 503 });
       const key = `${method} ${url.pathname}`;
       let v: unknown;
@@ -54,7 +64,14 @@ export function renderApp(
       if (opts.routes && key in opts.routes) {
         const h = opts.routes[key];
         v = typeof h === 'function' ? (h as (b: unknown, u: URL) => unknown)(body, url) : h;
-      } else if (key === 'GET /api/me') v = { name: 'Ник', calendars: server.calendars };
+      } else if (key === 'GET /api/me') v = { name: 'Ник', calendars: server.calendars, ...server.profile };
+      else if (key === 'PATCH /api/me') {
+        Object.assign(server.profile, body);
+        v = { name: 'Ник', calendars: server.calendars, ...server.profile };
+      } else if (method === 'PUT' && url.pathname.endsWith('/reminders')) {
+        server.state = { ...server.state, myReminders: (body as { on: boolean }).on };
+        v = server.state;
+      }
       else if (method === 'GET' && url.pathname.endsWith('/invites')) v = [];
       else if (method === 'GET' && cal) v = cal === server.state.id ? server.state : (server.others[cal] ?? { __status: 404, error: 'Не найдено' });
       else v = server.state;
@@ -66,7 +83,7 @@ export function renderApp(
     }),
   );
   const view = render(<App />);
-  return { ...view, calls, server, openTelegramLink, mutations: () => calls.filter((c) => c.method !== 'GET') };
+  return { ...view, calls, tzs, server, openTelegramLink, requestWriteAccess, mutations: () => calls.filter((c) => c.method !== 'GET') };
 }
 
 export function cleanupApp() {

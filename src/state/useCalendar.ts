@@ -2,8 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { monthOf } from '../../shared/months';
 import type { CalendarState, Month, Role } from '../../shared/types';
 import { api, ApiError } from '../lib/api';
+import { tg } from '../lib/telegram';
 
 export type Listed = { id: string; name: string; role: Role };
+/** Настройки напоминаний человека (общие для всех календарей). */
+export type Profile = { remindHour: number; botAllowed: boolean };
 
 export interface CalendarApi {
   state: CalendarState | null;
@@ -19,6 +22,11 @@ export interface CalendarApi {
   reload(): Promise<void>;
   switchTo(id: string): Promise<void>;
   createCalendar(name: string): Promise<void>;
+  profile: Profile | null;
+  /** PATCH /api/me; ошибка уходит дальше. */
+  updateProfile(patch: { remindHour?: number; botAllowed?: true }): Promise<void>;
+  /** Один раз за запуск спросить разрешение боту писать, если его ещё нет (описание, 5.8). */
+  askWriteAccess(): void;
   /** Запрос к /api/calendars/:id + path; ответ заменяет состояние, ошибка уходит дальше. */
   mutate(method: string, path: string, body?: unknown): Promise<CalendarState>;
 }
@@ -49,12 +57,15 @@ export function useCalendar(): CalendarApi {
   const [notice, setNotice] = useState<string | null>(null);
   const [current, setCurrent] = useState<Month>(() => monthOf(new Date()));
   const calId = useRef<string | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const asked = useRef(false);
 
   /** Загрузить список и календарь `want` (или запомненный, или первый). */
   const load = useCallback(async (want: string | null) => {
     setError(null);
     try {
-      const me = await api<{ calendars: Listed[] }>('/api/me');
+      const me = await api<{ calendars: Listed[] } & Profile>('/api/me');
+      setProfile({ remindHour: me.remindHour, botAllowed: me.botAllowed });
       let list = me.calendars;
       let id = list.find((c) => c.id === want)?.id ?? list[0]?.id ?? null;
       for (;;) {
@@ -117,6 +128,19 @@ export function useCalendar(): CalendarApi {
     return next;
   }, []);
 
+  const updateProfile = useCallback(async (patch: { remindHour?: number; botAllowed?: true }) => {
+    const me = await api<Profile>('/api/me', { method: 'PATCH', body: JSON.stringify(patch) });
+    setProfile({ remindHour: me.remindHour, botAllowed: me.botAllowed });
+  }, []);
+
+  const askWriteAccess = useCallback(() => {
+    if (asked.current || profile?.botAllowed !== false) return;
+    asked.current = true;
+    void tg.requestWriteAccess().then((ok) => (ok ? updateProfile({ botAllowed: true }) : undefined)).catch(() => undefined);
+  }, [profile, updateProfile]);
+
   const clearNotice = useCallback(() => setNotice(null), []);
-  return { state, error, listed, calendars, notice, clearNotice, current, reload, switchTo, createCalendar, mutate };
+  return {
+    state, error, listed, calendars, notice, clearNotice, current, reload, switchTo, createCalendar, mutate, profile, updateProfile, askWriteAccess,
+  };
 }

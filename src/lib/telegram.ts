@@ -14,6 +14,7 @@ interface WebApp {
   setBackgroundColor?(color: string): void;
   openTelegramLink?(url: string): void;
   openLink?(url: string): void;
+  requestWriteAccess?(cb?: (allowed: boolean) => void): void;
 }
 
 declare global {
@@ -34,6 +35,26 @@ export const tg = {
   /** Параметр запуска `startapp` (например, inv_<код>); вне Telegram — из адреса. */
   get startParam(): string {
     return webApp()?.initDataUnsafe?.start_param || new URLSearchParams(location.search).get('tgWebAppStartParam') || '';
+  },
+  /** Часовой пояс устройства (IANA), '' — неизвестен. */
+  timeZone(): string {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone ?? '';
+    } catch {
+      return '';
+    }
+  },
+  /** Спросить разрешение боту писать человеку; вне Telegram — false. */
+  requestWriteAccess(): Promise<boolean> {
+    const w = webApp();
+    if (!w?.requestWriteAccess) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      try {
+        w.requestWriteAccess!((ok) => resolve(ok === true));
+      } catch {
+        resolve(false);
+      }
+    });
   },
   /** Окно Telegram «Поделиться» со ссылкой и текстом. */
   share(url: string, text: string) {
