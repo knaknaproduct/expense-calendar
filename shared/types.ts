@@ -112,3 +112,17 @@ export interface ExpenseInput {
 export type ExpensePatch =
   | { scope: 'month'; month: Month; version: number; amount: number }
   | ({ scope: 'following'; month: Month; version: number } & ExpenseInput);
+
+/** GET /api/calendars/:id/billing — экран «Платная версия». */
+export interface Billing {
+  prices: Record<'month' | 'year', { stars: number; days: number; renews: boolean }>;
+  paidUntil: string | null;
+  trialUntil: string | null;
+  paidByName: string | null;
+  /** Включено автопродление (покупка закрыта до отмены). */
+  renewing: boolean;
+  /** Автопродление оплачивает этот человек — он может его отменить. */
+  renewingMine: boolean;
+  /** Владелец может включить 14 дней бесплатно. */
+  trialAvailable: boolean;
+}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { monthSummary, type Occurrence } from '../../shared/calc';
+import { PAID_AHEAD_MONTHS, plural } from '../../shared/limits';
 import { addMonths } from '../../shared/months';
 import type { CalendarState, Month } from '../../shared/types';
 import { HintCard } from '../components/HintCard';
@@ -18,7 +19,8 @@ const itemTitle = (s: CalendarState, o: Occurrence) => {
   return person ? `${person.name}, ${o.expense.title}` : o.expense.title;
 };
 
-export function Home({ cal, onAdd, onOpen }: { cal: CalendarApi & { state: CalendarState }; onAdd(): void; onOpen(id: string, month: Month): void }) {
+export function Home(props: { cal: CalendarApi & { state: CalendarState }; onAdd(): void; onOpen(id: string, month: Month): void; onUpgrade(): void }) {
+  const { cal, onAdd, onOpen } = props;
   const { state: s, current } = cal;
   const [selected, setSelected] = useState(current);
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -61,6 +63,7 @@ export function Home({ cal, onAdd, onOpen }: { cal: CalendarApi & { state: Calen
     });
 
   const isCurrent = selected === current;
+  const more = PAID_AHEAD_MONTHS - s.entitlements.aheadMonths;
   return (
     <main className="home">
       <div className="dim">{monthTitle(selected)}</div>
@@ -77,6 +80,11 @@ export function Home({ cal, onAdd, onOpen }: { cal: CalendarApi & { state: Calen
       )}
 
       <MonthBars months={months} current={current} selected={selected} currency={c} onSelect={setSelected} />
+      {more > 0 && (
+        <button className="upsell link" onClick={props.onUpgrade}>
+          Ещё {more} {plural(more, 'месяц', 'месяца', 'месяцев')} — в платной версии
+        </button>
+      )}
 
       <HintCard
         state={s}

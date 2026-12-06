@@ -15,6 +15,7 @@ interface WebApp {
   openTelegramLink?(url: string): void;
   openLink?(url: string): void;
   requestWriteAccess?(cb?: (allowed: boolean) => void): void;
+  openInvoice?(url: string, cb?: (status: string) => void): void;
 }
 
 declare global {
@@ -24,6 +25,8 @@ declare global {
 }
 
 const webApp = (): WebApp | undefined => window.Telegram?.WebApp;
+
+export type InvoiceStatus = 'paid' | 'cancelled' | 'failed' | 'pending';
 
 let backHandler: (() => void) | null = null;
 
@@ -53,6 +56,18 @@ export const tg = {
         w.requestWriteAccess!((ok) => resolve(ok === true));
       } catch {
         resolve(false);
+      }
+    });
+  },
+  /** Окно оплаты Telegram Stars; вне Telegram — 'failed'. */
+  openInvoice(url: string): Promise<InvoiceStatus> {
+    const w = webApp();
+    if (!w?.openInvoice) return Promise.resolve('failed');
+    return new Promise((resolve) => {
+      try {
+        w.openInvoice!(url, (s) => resolve(s === 'paid' || s === 'cancelled' || s === 'pending' ? s : 'failed'));
+      } catch {
+        resolve('failed');
       }
     });
   },

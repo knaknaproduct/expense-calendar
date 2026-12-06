@@ -10,11 +10,12 @@ import { dateText, money } from '../lib/format';
 import { monthOf } from '../../shared/months';
 import type { CalendarApi } from '../state/useCalendar';
 import { NameSheet } from './People';
+import { PaidRow } from './Paid';
 
 export const COLORS = ['#d4523f', '#3566b8', '#23907f', '#b98516', '#8e5bc4', '#d16a9a', '#5f7d8c', '#4a9d4f'];
 const CURRENCY_NAMES: Record<Currency, string> = { RUB: 'Рубль ₽', BYN: 'Белорусский рубль Br', KZT: 'Тенге ₸', UZS: 'Сум', USD: 'Доллар $', EUR: 'Евро €' };
 
-export function Settings({ cal }: { cal: CalendarApi & { state: CalendarState } }) {
+export function Settings({ cal, onPaid }: { cal: CalendarApi & { state: CalendarState }; onPaid(): void }) {
   const s = cal.state;
   const [rename, setRename] = useState(false);
   const [savings, setSavings] = useState(false);
@@ -33,6 +34,7 @@ export function Settings({ cal }: { cal: CalendarApi & { state: CalendarState } 
       <MembersSection cal={cal} onError={setToast} />
       <div className="sec">Этот календарь</div>
       <div className="list">
+        <PaidRow cal={cal} onOpen={onPaid} />
         {s.role === 'owner' && (
           <button className="row" onClick={() => setRename(true)}>
             Название<span className="amt dim">{s.name}</span>

@@ -161,3 +161,9 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 .remind-off { gap: 12px; }
 .remind-off .dim { font-size: 14px; }
 .remind-off .link { flex: none; }
+
+/* Платная версия */
+.upsell { display: block; margin: 4px auto 12px; padding: 10px 12px; font-size: 13px; min-height: 44px; }
+.paid-status { margin: 0 0 12px; }
+.paid-buy { display: grid; gap: 8px; margin: 16px 0 8px; }
+.paid-note { margin: 8px 2px 0; font-size: 13px; }

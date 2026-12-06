@@ -5,20 +5,20 @@ import { tg } from './telegram';
 export type Tab = 'home' | 'people' | 'settings';
 /** Форма траты: изменить, новая, новый подарок человеку. */
 export type ExpenseTarget = { id: string; month: Month } | 'new' | { person: string };
-/** Экраны: вкладки и форма траты поверх них. */
-export type Route = { tab: Tab; expense?: ExpenseTarget };
+/** Экраны: вкладки, форма траты и «Платная версия» поверх них. */
+export type Route = { tab: Tab; expense?: ExpenseTarget; paid?: true };
 
 let current: Route = { tab: 'home' };
 const listeners = new Set<() => void>();
 
 function set(next: Route) {
   current = next;
-  tg.backButton(next.expense ? back : null); // «назад» Telegram только у экрана поверх вкладки
+  tg.backButton(next.expense || next.paid ? back : null); // «назад» Telegram только у экрана поверх вкладки
   listeners.forEach((l) => l());
 }
 
 export function back() {
-  if (current.expense) set({ tab: current.tab });
+  if (current.expense || current.paid) set({ tab: current.tab });
 }
 
 export const go = (r: Route) => set(r);

@@ -9,6 +9,7 @@ import { TabBar } from './components/TabBar';
 import { ExpenseForm } from './screens/ExpenseForm';
 import { Home } from './screens/Home';
 import { People } from './screens/People';
+import { Paid } from './screens/Paid';
 import { Settings } from './screens/Settings';
 import { useCalendar } from './state/useCalendar';
 
@@ -47,13 +48,15 @@ export function App() {
 
   const state = cal.state;
   let screen;
-  if (route.expense)
+  if (route.paid) screen = <Paid cal={{ ...cal, state }} />;
+  else if (route.expense)
     screen = <ExpenseForm key={JSON.stringify(route.expense)} cal={{ ...cal, state }} target={route.expense} onDone={back} />;
   else if (route.tab === 'home')
     screen = (
       <Home
         cal={{ ...cal, state }}
         onAdd={() => go({ tab: 'home', expense: 'new' })}
+        onUpgrade={() => go({ tab: 'home', paid: true })}
         onOpen={(id, month) => go({ tab: 'home', expense: { id, month } })}
       />
     );
@@ -65,7 +68,7 @@ export function App() {
         onOpen={(id, month) => go({ tab: 'people', expense: { id, month } })}
       />
     );
-  else screen = <Settings cal={{ ...cal, state }} />;
+  else screen = <Settings cal={{ ...cal, state }} onPaid={() => go({ tab: 'settings', paid: true })} />;
 
   return (
     <div className="screen">
@@ -77,7 +80,7 @@ export function App() {
       {switcher && <CalendarSwitcher cal={cal} onClose={() => setSwitcher(false)} />}
       {notice}
       {screen}
-      {!route.expense && (
+      {!route.expense && !route.paid && (
         <>
           {route.tab === 'home' && state.expenses.length > 0 && (
             <div className="foot">

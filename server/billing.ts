@@ -1,5 +1,5 @@
 // Счета, пробный период и автопродление (описание, 5.13, 6.4.1).
-import type { CalendarState } from '../shared/types';
+import type { Billing, CalendarState } from '../shared/types';
 import type { BotApi } from './botApi';
 import { body, HttpError } from './http';
 import { isPlan, PLANS, TRIAL_DAYS, type PlanId } from './plans';
@@ -10,15 +10,7 @@ const DAY = 86400;
 const iso = (v: unknown): string | null => (v === null || v === undefined ? null : new Date(v as string).toISOString());
 const TITLE: Record<PlanId, string> = { month: 'Платная версия · месяц', year: 'Платная версия · год' };
 
-export interface Billing {
-  prices: Record<PlanId, { stars: number; days: number; renews: boolean }>;
-  paidUntil: string | null;
-  trialUntil: string | null;
-  paidByName: string | null;
-  renewing: boolean;
-  renewingMine: boolean;
-  trialAvailable: boolean;
-}
+export type { Billing };
 
 export type Subscription = { subscriptionId: string; payerId: string | null; payerTg: string };
 

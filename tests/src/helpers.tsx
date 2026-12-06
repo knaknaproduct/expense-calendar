@@ -2,7 +2,7 @@ import { cleanup, render } from '@testing-library/react';
 import { vi } from 'vitest';
 import { App } from '../../src/App';
 import { resetRouter } from '../../src/lib/router';
-import type { CalendarState, Role } from '../../shared/types';
+import type { Billing, CalendarState, Role } from '../../shared/types';
 
 export type Calls = { method: string; path: string; body: unknown }[];
 export type Profile = { remindHour: number; botAllowed: boolean };
@@ -14,6 +14,16 @@ type Listed = { id: string; name: string; role: Role };
  * `GET /api/calendars/:id` отдаёт `state` или календарь из `others`, иначе 404.
  * Изменения отвечают текущим состоянием (или `routes`), `{ __status }` даёт ошибку.
  */
+export const FREE_BILLING: Billing = {
+  prices: { month: { stars: 200, days: 30, renews: true }, year: { stars: 1800, days: 365, renews: false } },
+  paidUntil: null,
+  trialUntil: null,
+  paidByName: null,
+  renewing: false,
+  renewingMine: false,
+  trialAvailable: false,
+};
+
 export function renderApp(
   state: CalendarState,
   opts: {
@@ -28,14 +38,19 @@ export function renderApp(
     profile?: Profile;
     /** Что ответит Telegram на requestWriteAccess. */
     writeAccess?: boolean;
+    /** Ответ GET …/billing; по умолчанию бесплатная версия. */
+    billing?: Billing;
+    /** Что ответит Telegram на openInvoice. */
+    openInvoice?: (url: string) => string;
   } = {},
 ) {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(opts.now ?? '2026-12-03T12:00:00'));
   const openTelegramLink = vi.fn(opts.shareLink ?? (() => undefined));
   const requestWriteAccess = vi.fn((cb?: (ok: boolean) => void) => cb?.(opts.writeAccess ?? false));
+  const openInvoice = vi.fn((url: string, cb?: (status: string) => void) => cb?.((opts.openInvoice ?? (() => 'cancelled'))(url)));
   window.Telegram = {
-    WebApp: { initData: 'x', initDataUnsafe: { start_param: opts.startParam }, ready: vi.fn(), expand: vi.fn(), openTelegramLink, requestWriteAccess },
+    WebApp: { initData: 'x', initDataUnsafe: { start_param: opts.startParam }, ready: vi.fn(), expand: vi.fn(), openTelegramLink, requestWriteAccess, openInvoice },
   } as never;
   resetRouter();
 
@@ -48,6 +63,7 @@ export function renderApp(
     calendars: opts.calendars ?? [{ id: state.id, name: state.name, role: state.role }],
     fail: opts.fail ?? false,
     profile: { ...(opts.profile ?? { remindHour: 10, botAllowed: true }) },
+    billing: opts.billing ?? FREE_BILLING,
   };
   vi.stubGlobal(
     'fetch',
@@ -73,6 +89,7 @@ export function renderApp(
         v = server.state;
       }
       else if (method === 'GET' && url.pathname.endsWith('/invites')) v = [];
+      else if (method === 'GET' && url.pathname.endsWith('/billing')) v = server.billing;
       else if (method === 'GET' && cal) v = cal === server.state.id ? server.state : (server.others[cal] ?? { __status: 404, error: 'Не найдено' });
       else v = server.state;
       if (v && typeof v === 'object' && '__status' in v) {
@@ -83,7 +100,7 @@ export function renderApp(
     }),
   );
   const view = render(<App />);
-  return { ...view, calls, tzs, server, openTelegramLink, requestWriteAccess, mutations: () => calls.filter((c) => c.method !== 'GET') };
+  return { ...view, calls, tzs, server, openTelegramLink, requestWriteAccess, openInvoice, mutations: () => calls.filter((c) => c.method !== 'GET') };
 }
 
 export function cleanupApp() {

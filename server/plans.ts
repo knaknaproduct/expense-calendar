@@ -1,5 +1,5 @@
 // Цены и состав тарифов (описание, 5.13) — единственное место. Менять можно без переделки приложения.
-import { LIMITS } from '../shared/limits';
+import { FREE_AHEAD_MONTHS, LIMITS, PAID_AHEAD_MONTHS } from '../shared/limits';
 import type { Feature } from '../shared/types';
 
 export const PLANS = {
@@ -10,5 +10,5 @@ export type PlanId = keyof typeof PLANS;
 export const isPlan = (v: unknown): v is PlanId => v === 'month' || v === 'year';
 
 export const TRIAL_DAYS = 14;
-export const FREE = { members: 2, aheadMonths: 6 } as const;
-export const PAID: { members: number; aheadMonths: number; features: Feature[] } = { members: LIMITS.members, aheadMonths: 24, features: ['facts'] };
+export const FREE = { members: 2, aheadMonths: FREE_AHEAD_MONTHS } as const;
+export const PAID: { members: number; aheadMonths: number; features: Feature[] } = { members: LIMITS.members, aheadMonths: PAID_AHEAD_MONTHS, features: ['facts'] };
