@@ -154,3 +154,4 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 .hide-list legend { font-size: 13px; color: var(--dim); margin-bottom: 6px; }
 .check { display: flex; gap: 10px; align-items: center; min-height: 40px; }
 .check input { width: 20px; height: 20px; accent-color: var(--act); flex: none; }
+.remind .note { width: 100%; margin: 2px 0 0; }

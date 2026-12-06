@@ -47,7 +47,8 @@ export function Home({ cal, onAdd, onOpen }: { cal: CalendarApi & { state: Calen
 
   const toggle = (o: Occurrence) => {
     if (o.paid) return void sendPaid(o, false, false);
-    const canTake = o.expense.every !== 1 && s.hintEnabled && s.savings !== null && s.savings > 0;
+    // Для скрытых записей списание не предлагаем: изменение общей суммы выдало бы запись (описание, 5.6).
+    const canTake = o.expense.every !== 1 && s.hintEnabled && s.savings !== null && s.savings > 0 && o.expense.hiddenFrom.length === 0;
     if (canTake) setAsk(o);
     else void sendPaid(o, true, false);
   };

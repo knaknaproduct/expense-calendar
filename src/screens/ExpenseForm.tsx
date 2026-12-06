@@ -35,6 +35,8 @@ interface Fields {
   lastMonth: string;
   amount: string;
   remind: number[];
+  /** От кого скрыть (описание, 5.7). */
+  hidden: string[];
 }
 
 function defaultCategory(s: CalendarState, kind: Kind): string {
@@ -58,6 +60,7 @@ function fromExpense(e: Expense, amount: number): Fields {
     lastMonth: e.lastMonth ?? '',
     amount: amountText(amount),
     remind: e.remindDays,
+    hidden: [...e.hiddenFrom].sort(),
   };
 }
 
@@ -112,6 +115,10 @@ export function ExpenseForm(props: {
   const expense = editing ? (s.expenses.find((e) => e.id === target.id) ?? null) : null;
   const atMonth = editing ? target.month : cal.current;
   const forPerson = typeof target === 'object' && 'person' in target ? target.person : '';
+  const author = expense ? expense.createdBy : s.me;
+  /** Скрытие меняет автор, а если автор вышел — любой, кто видит запись. */
+  const canHide = !expense || author === s.me || !s.members.some((m) => m.userId === author);
+  const hideOptions = s.members.filter((m) => m.userId !== s.me && m.userId !== author);
   const newId = useRef(uuid());
   const busy = useRef(false);
 
@@ -120,7 +127,7 @@ export function ExpenseForm(props: {
     () =>
       original ?? {
         kind: 'gift', personId: forPerson, title: '', day: '', giftMonth: '', every: EVERY.gift, categoryId: defaultCategory(s, 'gift'),
-        firstMonth: cal.current, lastMonth: '', amount: '', remind: REMIND.gift,
+        firstMonth: cal.current, lastMonth: '', amount: '', remind: REMIND.gift, hidden: [],
       },
   );
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -162,6 +169,16 @@ export function ExpenseForm(props: {
   };
 
   const version = () => cal.state.expenses.find((e) => e.id === expense?.id)?.version ?? expense!.version;
+  // Скрытие отправляем раньше правки: деление «с этого месяца» копирует его в новую часть.
+  const putHidden = (userIds: string[]) => () => cal.mutate('PUT', `/expenses/${expense!.id}/hidden`, { userIds });
+  const withHidden = (request: () => Promise<unknown>) => {
+    const ids = [...f.hidden].sort();
+    if (!expense || !canHide || ids.join() === original!.hidden.join()) return request;
+    return async () => {
+      await putHidden(ids)();
+      return request();
+    };
+  };
   const following = (input: ExpenseInput) => () =>
     cal.mutate('PATCH', `/expenses/${expense!.id}`, { scope: 'following', month: atMonth, version: version(), ...input });
 
@@ -169,12 +186,15 @@ export function ExpenseForm(props: {
     const built = build(f, expense);
     if ('error' in built) return setProblem({ text: built.error });
     const input = built.input;
-    if (!expense) return void send(() => cal.mutate('POST', '/expenses', { id: newId.current, ...input }));
+    const hiddenFrom = [...f.hidden].sort();
+    if (!expense) return void send(() => cal.mutate('POST', '/expenses', { id: newId.current, ...input, ...(hiddenFrom.length ? { hiddenFrom } : {}) }));
     const was = build(original!, expense);
     const before = 'input' in was ? was.input : null;
+    const hiddenChanged = canHide && hiddenFrom.join() !== original!.hidden.join();
+    if (hiddenChanged && before && JSON.stringify(before) === JSON.stringify(input)) return void send(putHidden(hiddenFrom));
     const amountChanged = before !== null && before.amount !== input.amount;
     if (expense.every !== null && amountChanged && sameExceptAmount(before, input)) return setAskAmount(input);
-    void send(following(input));
+    void send(withHidden(following(input)));
   };
 
   const addPerson = async () => {
@@ -375,6 +395,31 @@ export function ExpenseForm(props: {
             ))}
           </fieldset>
         )}
+        {s.members.length > 1 && (
+          <fieldset className="remind" aria-label="Скрыть от">
+            <legend>Скрыть от</legend>
+            {hideOptions.map((m) => (
+              <label key={m.userId} className="chip">
+                <input
+                  type="checkbox"
+                  disabled={!canHide}
+                  checked={f.hidden.includes(m.userId)}
+                  onChange={(e) => put('hidden', e.target.checked ? [...f.hidden, m.userId] : f.hidden.filter((x) => x !== m.userId))}
+                />
+                {m.name}
+              </label>
+            ))}
+            {!canHide ? (
+              <p className="dim note">Меняет только автор записи</p>
+            ) : (
+              f.hidden.length > 0 && (
+                <p className="dim note">
+                  {s.members.filter((m) => f.hidden.includes(m.userId)).map((m) => m.name).join(', ')} {f.hidden.length > 1 ? 'не увидят' : 'не увидит'} запись и её сумму в итогах
+                </p>
+              )
+            )}
+          </fieldset>
+        )}
       </div>
 
       {problem && (
@@ -406,8 +451,8 @@ export function ExpenseForm(props: {
         <Sheet title="Изменить сумму" onClose={() => setAskAmount(null)}>
           <Choice
             options={[
-              ['Только этот месяц', () => send(() => cal.mutate('PATCH', `/expenses/${expense!.id}`, { scope: 'month', month: atMonth, version: version(), amount: askAmount.amount }))],
-              ['Этот и все следующие', () => send(following(askAmount))],
+              ['Только этот месяц', () => send(withHidden(() => cal.mutate('PATCH', `/expenses/${expense!.id}`, { scope: 'month', month: atMonth, version: version(), amount: askAmount.amount })))],
+              ['Этот и все следующие', () => send(withHidden(following(askAmount)))],
             ]}
             onPick={() => setAskAmount(null)}
           />
