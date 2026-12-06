@@ -25,11 +25,15 @@ test('x-tz сохраняется, неверный пояс игнорируе�
   expect((await user(uid)).timezone).toBe('Europe/Moscow');
 });
 
-test('allows_write_to_pm: true ставит botAllowed; отсутствие поля не сбрасывает', async () => {
+test('allows_write_to_pm: при первом входе ставит botAllowed; позже не меняет его ни в какую сторону', async () => {
   const id = ++tg;
   expect((await ctx.as(id, { allowsWrite: true })('GET', '/api/me')).data.botAllowed).toBe(true);
   expect((await ctx.as(id)('GET', '/api/me')).data.botAllowed).toBe(true);
   expect((await ctx.as(id, { allowsWrite: false })('GET', '/api/me')).data.botAllowed).toBe(true);
+  // Уже знакомый человек: поле из Telegram не включает отправку после блокировки бота.
+  const known = ++tg;
+  await ctx.as(known)('GET', '/api/me');
+  expect((await ctx.as(known, { allowsWrite: true })('GET', '/api/me')).data.botAllowed).toBe(false);
 });
 
 test('GET /api/me по умолчанию: remindHour 10, botAllowed false', async () => {

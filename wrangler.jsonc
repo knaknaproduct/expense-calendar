@@ -5,6 +5,8 @@
   "compatibility_flags": ["nodejs_compat"],
   // Имя бота без @: из него строятся ссылки-приглашения t.me/<бот>?startapp=inv_…
   "vars": { "BOT_USERNAME": "CHANGE_ME_bot" },
+  // Рассылка напоминаний (worker/index.ts, scheduled).
+  "triggers": { "crons": ["*/10 * * * *"] },
   "assets": {
     "directory": "dist",
     "binding": "ASSETS",

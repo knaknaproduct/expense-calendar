@@ -18,3 +18,6 @@ export const DEFAULT_CATEGORIES = [
   { name: 'Дом', color: '#23907f' },
   { name: 'Базовые потребности', color: '#b98516' },
 ] as const;
+
+/** Сколько сообщений бот шлёт за один запуск рассылки: бесплатный Worker — 50 внешних запросов за вызов. */
+export const REMINDER_BATCH = 40;

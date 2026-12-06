@@ -1,6 +1,8 @@
 // Единственное место, которое знает о Cloudflare.
-import type { Fetcher } from '@cloudflare/workers-types';
+import type { ExecutionContext, Fetcher } from '@cloudflare/workers-types';
+import { telegramSender } from '../server/bot';
 import { makeHandler } from '../server/handler';
+import { runReminders } from '../server/reminders';
 import { withPg } from '../server/sql.pg';
 
 export interface Env {
@@ -21,5 +23,17 @@ export default {
       now: () => Math.floor(Date.now() / 1000),
     });
     return handle(req);
+  },
+
+  /** Рассылка напоминаний: расписание в wrangler.jsonc (каждые 10 минут). В журнал — только счётчики. */
+  async scheduled(_event: unknown, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(
+      runReminders({
+        withSql: (fn) => withPg(env.DATABASE_URL, fn),
+        send: telegramSender(env.BOT_TOKEN),
+        botUsername: env.BOT_USERNAME,
+        now: Math.floor(Date.now() / 1000),
+      }).then((r) => console.log('reminders', JSON.stringify(r))),
+    );
   },
 };

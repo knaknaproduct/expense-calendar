@@ -4,6 +4,7 @@
 import { createHmac } from 'node:crypto';
 import type { Plugin } from 'vite';
 import { makeHandler } from '../server/handler';
+import { runReminders } from '../server/reminders';
 import { pgliteSql } from '../server/sql.pglite';
 
 const DEV_TOKEN = 'dev:local-only-token';
@@ -11,7 +12,7 @@ const DEV_TOKEN = 'dev:local-only-token';
 function devInitData(): string {
   const params: Record<string, string> = {
     auth_date: String(Math.floor(Date.now() / 1000)),
-    user: JSON.stringify({ id: 1, first_name: 'Dev' }),
+    user: JSON.stringify({ id: 1, first_name: 'Dev', allows_write_to_pm: true }),
   };
   const dataCheck = Object.keys(params).sort().map((k) => `${k}=${params[k]}`).join('\n');
   const secret = createHmac('sha256', 'WebAppData').update(DEV_TOKEN).digest();
@@ -22,8 +23,9 @@ function devInitData(): string {
 export function devApi(): Plugin {
   // База создаётся при первом запросе, а не при сборке и тестах.
   let db: ReturnType<typeof pgliteSql> | undefined;
+  const withSql = async <T>(fn: (sql: Awaited<ReturnType<typeof pgliteSql>>) => Promise<T>) => fn(await (db ??= pgliteSql()));
   const handle = makeHandler({
-    withSql: async (fn) => fn(await (db ??= pgliteSql())),
+    withSql,
     botToken: DEV_TOKEN,
     botUsername: 'dev_bot',
     now: () => Math.floor(Date.now() / 1000),
@@ -34,6 +36,17 @@ export function devApi(): Plugin {
     config: () => ({ define: { 'import.meta.env.VITE_DEV_INIT_DATA': JSON.stringify(devInitData()) } }),
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
+        if (req.url === '/__dev/reminders' && req.method === 'POST') {
+          // Рассылка «сейчас»: вместо Telegram текст печатается в консоль сервера разработки.
+          const result = await runReminders({
+            withSql,
+            send: async (chatId, text, url) => (console.log(`[reminders] → ${chatId} (${url})\n${text}`), 'ok'),
+            botUsername: 'dev_bot',
+            now: Math.floor(Date.now() / 1000),
+          });
+          res.setHeader('content-type', 'application/json');
+          return res.end(JSON.stringify(result));
+        }
         if (!req.url?.startsWith('/api/')) return next();
         const chunks: Buffer[] = [];
         for await (const c of req) chunks.push(c as Buffer);

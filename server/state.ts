@@ -30,37 +30,37 @@ export async function ensureUser(
   sql: Sql,
   tg: { id: number; first_name: string; startParam?: string; allowsWrite?: boolean; timeZone?: string },
 ): Promise<string> {
-  const id = await findOrCreateUser(sql, tg);
-  // Пояс и разрешение писать нужны рассылке (описание, 5.8). Разрешение здесь только включается.
+  const existing = await findUser(sql, tg.id);
+  if (existing) await sql.query('update users set name = $2 where id = $1 and name <> $2', [existing, cleanName(tg.first_name)]);
+  // allows_write_to_pm учитываем только при первом входе: Telegram присылает его и после блокировки бота,
+  // а тогда в настройках не было бы видно, что напоминания не приходят (описание, 5.8). Дальше — кнопка «Разрешить».
+  const id = existing ?? (await createUser(sql, tg));
   if (tg.timeZone && validTimeZone(tg.timeZone))
     await sql.query('update users set timezone = $2 where id = $1 and timezone is distinct from $2', [id, tg.timeZone]);
-  if (tg.allowsWrite) await sql.query('update users set bot_allowed = true where id = $1 and not bot_allowed', [id]);
   return id;
 }
 
-async function findOrCreateUser(sql: Sql, tg: { id: number; first_name: string; startParam?: string }): Promise<string> {
-  const externalId = String(tg.id);
-  const name = [...tg.first_name.trim()].slice(0, 60).join('');
-  const find = async () => {
-    const [row] = await sql.query<{ user_id: string }>(
-      "select user_id from user_logins where provider = 'telegram' and external_id = $1",
-      [externalId],
-    );
-    return row?.user_id;
-  };
+const cleanName = (name: string) => [...name.trim()].slice(0, 60).join('');
 
-  const existing = await find();
-  if (existing) {
-    await sql.query('update users set name = $2 where id = $1 and name <> $2', [existing, name]);
-    return existing;
-  }
+async function findUser(sql: Sql, tgId: number): Promise<string | undefined> {
+  const [row] = await sql.query<{ user_id: string }>(
+    "select user_id from user_logins where provider = 'telegram' and external_id = $1",
+    [String(tgId)],
+  );
+  return row?.user_id;
+}
+
+async function createUser(sql: Sql, tg: { id: number; first_name: string; startParam?: string; allowsWrite?: boolean }): Promise<string> {
   const LOST = Symbol('lost');
   try {
     return await sql.tx(async (tx) => {
-      const [user] = await tx.query<{ id: string }>('insert into users (name) values ($1) returning id', [name]);
+      const [user] = await tx.query<{ id: string }>('insert into users (name, bot_allowed) values ($1, $2) returning id', [
+        cleanName(tg.first_name),
+        tg.allowsWrite === true,
+      ]);
       const won = await tx.query(
         "insert into user_logins (provider, external_id, user_id) values ('telegram', $1, $2) on conflict do nothing returning user_id",
-        [externalId, user.id],
+        [String(tg.id), user.id],
       );
       if (won.length === 0) throw LOST;
       // По приглашению свой календарь не создаём (описание, 5.1): человек вступит в общий или создаст сам.
@@ -69,7 +69,7 @@ async function findOrCreateUser(sql: Sql, tg: { id: number; first_name: string; 
     });
   } catch (e) {
     if (e !== LOST) throw e;
-    const winner = await find();
+    const winner = await findUser(sql, tg.id);
     if (!winner) throw new Error('ensureUser: вход не найден после конфликта');
     return winner;
   }
