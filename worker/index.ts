@@ -4,6 +4,7 @@ import { telegramSender } from '../server/bot';
 import { telegramBotApi } from '../server/botApi';
 import { makeHandler } from '../server/handler';
 import { runExpiryWarnings } from '../server/expiry';
+import { runOverspend } from '../server/overspend';
 import { runReminders } from '../server/reminders';
 import { withPg } from '../server/sql.pg';
 
@@ -42,11 +43,20 @@ export default {
       botUsername: env.BOT_USERNAME,
       now: Math.floor(Date.now() / 1000),
     };
+    // Шаги независимы: сбой одного не отменяет остальные.
+    const step = async (name: string, fn: () => Promise<unknown>) => {
+      try {
+        console.log(name, JSON.stringify(await fn()));
+      } catch (e) {
+        console.error(name, 'не удалось', e instanceof Error ? e.message : 'unknown');
+      }
+    };
     ctx.waitUntil(
-      runReminders(deps)
-        .then((r) => console.log('reminders', JSON.stringify(r)))
-        .then(() => runExpiryWarnings(deps))
-        .then((r) => console.log('expiry', JSON.stringify(r))),
+      (async () => {
+        await step('reminders', () => runReminders(deps));
+        await step('expiry', () => runExpiryWarnings(deps));
+        await step('overspend', () => runOverspend(deps));
+      })(),
     );
   },
 };

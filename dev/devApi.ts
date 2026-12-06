@@ -6,6 +6,7 @@ import type { Plugin } from 'vite';
 import type { BotApi } from '../server/botApi';
 import { makeHandler } from '../server/handler';
 import { runExpiryWarnings } from '../server/expiry';
+import { runOverspend } from '../server/overspend';
 import { runReminders } from '../server/reminders';
 import { pgliteSql } from '../server/sql.pglite';
 
@@ -58,7 +59,7 @@ export function devApi(): Plugin {
             botUsername: 'dev_bot',
             now: Math.floor(Date.now() / 1000),
           };
-          const result = { ...(await runReminders(run)), expiry: (await runExpiryWarnings(run)).sent };
+          const result = { ...(await runReminders(run)), expiry: (await runExpiryWarnings(run)).sent, overspend: (await runOverspend(run)).sent };
           res.setHeader('content-type', 'application/json');
           return res.end(JSON.stringify(result));
         }
