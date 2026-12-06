@@ -2,6 +2,7 @@
 import { makeHandler, type Deps } from '../../server/handler';
 import { pgliteSql } from '../../server/sql.pglite';
 import { signInitData } from '../helpers';
+import { fakeBot } from './fakeBot';
 
 const NOW = 1_796_000_000;
 let db: Awaited<ReturnType<typeof pgliteSql>>;
@@ -9,7 +10,7 @@ let deps: Deps;
 
 beforeAll(async () => {
   db = await pgliteSql();
-  deps = { withSql: (fn) => fn(db), botToken: '1:test', botUsername: 'test_bot', now: () => NOW };
+  deps = { withSql: (fn) => fn(db), botToken: '1:test', botUsername: 'test_bot', now: () => NOW, bot: fakeBot().api };
 }, 60_000);
 afterAll(() => db.close());
 

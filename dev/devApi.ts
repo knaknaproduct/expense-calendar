@@ -3,11 +3,21 @@
 // В production-сборку не попадает (apply: 'serve').
 import { createHmac } from 'node:crypto';
 import type { Plugin } from 'vite';
+import type { BotApi } from '../server/botApi';
 import { makeHandler } from '../server/handler';
 import { runReminders } from '../server/reminders';
 import { pgliteSql } from '../server/sql.pglite';
 
 const DEV_TOKEN = 'dev:local-only-token';
+
+/** Bot API для `npm run dev`: ничего не отправляет, только печатает в консоль. Оплату вне Telegram не открыть. */
+const devBot: BotApi = {
+  createInvoiceLink: async (p) => (console.log('[bot] счёт', p.title, p.stars), 'https://t.me/$dev-invoice'),
+  answerPreCheckout: async () => undefined,
+  cancelSubscription: async (u, c) => void console.log('[bot] отмена автопродления', u, c),
+  refund: async (u, c) => void console.log('[bot] возврат', u, c),
+  sendMessage: async (chatId, text) => (console.log(`[bot] → ${chatId}\n${text}`), 'ok'),
+};
 
 function devInitData(): string {
   const params: Record<string, string> = {
@@ -29,6 +39,7 @@ export function devApi(): Plugin {
     botToken: DEV_TOKEN,
     botUsername: 'dev_bot',
     now: () => Math.floor(Date.now() / 1000),
+    bot: devBot,
   });
   return {
     name: 'dev-api',

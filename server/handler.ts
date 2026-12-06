@@ -1,4 +1,6 @@
 import { verifyInitData } from './auth';
+import { getBilling, postCancel, postInvoice, postTrial } from './billing';
+import type { BotApi } from './botApi';
 import { HttpError, json, routeOf } from './http';
 import type { Sql } from './sql';
 import { createExpense, deleteExpense, patchExpense, putHidden, setPaid } from './expenses';
@@ -16,6 +18,7 @@ export type Deps = {
   botUsername: string;
   /** Текущее время, секунды. */
   now: () => number;
+  bot: BotApi;
 };
 
 async function health(deps: Deps): Promise<Response> {
@@ -51,6 +54,10 @@ async function route(ctx: Ctx, req: Request, r: string[], deps: Deps): Promise<R
     const m_ = req.method;
     if (r.length === 2 && m_ === 'GET') return json(200, await loadState(sql, userId, cal, ctx.now));
     if (r.length === 2 && m_ === 'PATCH') return json(200, await patchCalendar(ctx, cal, req));
+    if (r.length === 3 && part === 'billing' && m_ === 'GET') return json(200, await getBilling(ctx, cal));
+    if (r.length === 3 && part === 'trial' && m_ === 'POST') return json(200, await postTrial(ctx, cal));
+    if (r.length === 3 && part === 'invoice' && m_ === 'POST') return json(200, await postInvoice(ctx, cal, req, deps.bot));
+    if (r.length === 4 && part === 'subscription' && id === 'cancel' && m_ === 'POST') return json(200, await postCancel(ctx, cal, deps.bot));
     if (r.length === 3 && part === 'reminders' && m_ === 'PUT') return json(200, await putReminders(ctx, cal, req));
     if (r.length === 3 && part === 'savings' && m_ === 'PUT') return json(200, await putSavings(ctx, cal, req));
     if (part === 'categories' && r.length <= 4) return json(200, await categoriesRoute(ctx, cal, req, id));

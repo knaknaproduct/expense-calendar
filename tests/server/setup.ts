@@ -1,6 +1,7 @@
 import { makeHandler } from '../../server/handler';
 import { pgliteSql } from '../../server/sql.pglite';
 import { signInitData } from '../helpers';
+import { fakeBot } from './fakeBot';
 
 export const TOKEN = '1:test';
 export const NOW = 1_796_300_000; // 3 декабря 2026
@@ -14,7 +15,8 @@ export type Call = (method: string, path: string, body?: unknown) => Promise<{ s
 export async function setup() {
   const db = await pgliteSql();
   const clock = { now: NOW };
-  const handle = makeHandler({ withSql: (fn) => fn(db), botToken: TOKEN, botUsername: 'test_bot', now: () => clock.now });
+  const bot = fakeBot();
+  const handle = makeHandler({ withSql: (fn) => fn(db), botToken: TOKEN, botUsername: 'test_bot', now: () => clock.now, bot: bot.api });
   const as =
     (id: number, opts: { startParam?: string; tz?: string; allowsWrite?: boolean } = {}): Call =>
     async (method, path, body) => {
@@ -27,5 +29,5 @@ export async function setup() {
       const text = await res.text();
       return { status: res.status, data: text ? JSON.parse(text) : null };
     };
-  return { db, as, handle, clock };
+  return { db, as, handle, clock, bot };
 }

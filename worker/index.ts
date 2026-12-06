@@ -1,6 +1,7 @@
 // Единственное место, которое знает о Cloudflare.
 import type { ExecutionContext, Fetcher } from '@cloudflare/workers-types';
 import { telegramSender } from '../server/bot';
+import { telegramBotApi } from '../server/botApi';
 import { makeHandler } from '../server/handler';
 import { runReminders } from '../server/reminders';
 import { withPg } from '../server/sql.pg';
@@ -21,6 +22,7 @@ export default {
       botToken: env.BOT_TOKEN,
       botUsername: env.BOT_USERNAME,
       now: () => Math.floor(Date.now() / 1000),
+      bot: telegramBotApi(env.BOT_TOKEN),
     });
     return handle(req);
   },
