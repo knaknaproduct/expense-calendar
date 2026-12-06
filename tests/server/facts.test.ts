@@ -61,6 +61,14 @@ test('старше 12 месяцев — 400', async () => {
   expect((await p.owner('POST', `${p.base}/facts`, fact(p, { date: '2025-12-01' }))).status).toBe(200);
 });
 
+test('Гонолулу: в UTC уже январь — запись, не видная в окне, отклоняется', async () => {
+  ctx.clock.now = Date.UTC(2027, 0, 1, 5) / 1000; // в Гонолулу ещё 31 декабря 2026
+  const p = await pair(ctx, { tz: 'Pacific/Honolulu' });
+  await ctx.db.query('update calendars set paid_until = to_timestamp($2) where id = $1', [p.cal, ctx.clock.now + 20 * DAY]);
+  expect((await p.owner('POST', `${p.base}/facts`, fact(p, { date: '2025-12-15' }))).status).toBe(400);
+  expect((await p.owner('POST', `${p.base}/facts`, fact(p, { date: '2026-01-01' }))).status).toBe(200);
+});
+
 test('изменить может любой участник; после конца срока изменить — 403, удалить — 200', async () => {
   const p = await pair(ctx);
   await paid(p);

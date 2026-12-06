@@ -5,7 +5,7 @@ export type BotCall = { method: string; args: unknown[] };
 
 export function fakeBot() {
   const calls: BotCall[] = [];
-  const state = { failCancel: false, blockDocument: false };
+  const state = { failCancel: false, blockDocument: false, refundError: null as string | null };
   const log = (method: string, ...args: unknown[]) => calls.push({ method, args });
   const api: BotApi = {
     async createInvoiceLink(p) {
@@ -21,6 +21,7 @@ export function fakeBot() {
     },
     async refund(userTg, chargeId) {
       log('refund', userTg, chargeId);
+      if (state.refundError) throw new Error(state.refundError);
     },
     async sendDocument(chatId, fileName, content, caption) {
       log('sendDocument', chatId, fileName, content, caption);

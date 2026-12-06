@@ -14,36 +14,56 @@ export type { Billing };
 
 export type Subscription = { subscriptionId: string; payerId: string | null; payerTg: string };
 
-/**
- * Включённое автопродление: неотменённый и невозвращённый платёж-подписка, срок которого истёк не больше суток назад.
- * Отмену в самом Telegram сервер не видит — после неудачного продления подписка перестаёт считаться активной сама.
- */
-export async function renewingSubscription(sql: Sql, cal: string, nowSec: number): Promise<Subscription | null> {
-  const [row] = await sql.query<{ subscription_id: string; payer_id: string | null; payer_tg: string }>(
-    `select p.subscription_id, p.payer_id, p.payer_tg from payments p join calendars c on c.id = p.calendar_id
-      where p.calendar_id = $1 and p.auto_renew and p.canceled_at is null and p.refunded_at is null
-        and c.paid_until > to_timestamp($2 - ${DAY})
-      order by p.created_at desc limit 1`,
-    [cal, nowSec],
-  );
-  return row ? { subscriptionId: row.subscription_id, payerId: row.payer_id, payerTg: row.payer_tg } : null;
-}
+/** Подписка календаря: номер первого платежа (по нему Telegram отменяет) и плательщик. */
+const SUBS = `select subscription_id, (array_agg(payer_id order by created_at desc))[1] as payer_id, min(payer_tg) as payer_tg
+     from payments where calendar_id = $1 and auto_renew
+    group by subscription_id
+   having bool_and(canceled_at is null) and bool_and(refunded_at is null)`;
+type SubRow = { subscription_id: string; payer_id: string | null; payer_tg: string };
+const toSub = (r: SubRow): Subscription => ({ subscriptionId: r.subscription_id, payerId: r.payer_id, payerTg: r.payer_tg });
 
 /**
- * Отменить автопродление у Telegram и отметить платежи подписки. strict — ошибка Telegram уходит дальше (502),
- * иначе только пишется в журнал (выход из календаря и удаление не должны из-за неё ломаться).
+ * Включённые автопродления календаря, новые первыми: не отменены (у нас или в Telegram — update subscription),
+ * не возвращены и оплачены не раньше чем сутки назад (после неудачного списания подписка гаснет сама).
  */
-export async function cancelRenewal(sql: Sql, bot: BotApi, cal: string, nowSec: number, strict = false): Promise<void> {
-  const sub = await renewingSubscription(sql, cal, nowSec);
-  if (!sub) return;
+export async function renewingSubscriptions(sql: Sql, cal: string, nowSec: number): Promise<Subscription[]> {
+  const rows = await sql.query<SubRow>(
+    `${SUBS} and max(coalesce(subscription_until, created_at + make_interval(days => days))) > to_timestamp($2 - ${DAY})
+      order by max(created_at) desc`,
+    [cal, nowSec],
+  );
+  return rows.map(toSub);
+}
+
+export async function renewingSubscription(sql: Sql, cal: string, nowSec: number): Promise<Subscription | null> {
+  return (await renewingSubscriptions(sql, cal, nowSec))[0] ?? null;
+}
+
+/** Отменить у Telegram одну подписку и отметить её платежи; false — Telegram не ответил. */
+export async function cancelOne(sql: Sql, bot: BotApi, sub: Pick<Subscription, 'subscriptionId' | 'payerTg'>, nowSec: number): Promise<boolean> {
   try {
     await bot.cancelSubscription(sub.payerTg, sub.subscriptionId);
   } catch (e) {
-    console.error('billing: отмена автопродления не удалась', cal, e instanceof Error ? e.message : 'unknown');
-    if (strict) throw new HttpError(502, 'Telegram не ответил. Попробуйте позже.');
-    return;
+    console.error('billing: отмена автопродления не удалась', sub.subscriptionId, e instanceof Error ? e.message : 'unknown');
+    return false;
   }
   await sql.query('update payments set canceled_at = to_timestamp($2) where subscription_id = $1 and canceled_at is null', [sub.subscriptionId, nowSec]);
+  return true;
+}
+
+/**
+ * Отменить автопродления календаря: все или только одного плательщика.
+ * Без strict берутся все неотменённые подписки без условия на срок — Telegram может продлить подписку
+ * и после неудачного списания, когда плательщик пополнит баланс. Ошибка Telegram только пишется в журнал.
+ * strict (кнопка «Отменить автопродление») — только включённые, ошибка уходит дальше (502).
+ */
+export async function cancelRenewal(sql: Sql, bot: BotApi, cal: string, nowSec: number, opts: { payerId?: string; strict?: boolean } = {}): Promise<void> {
+  const subs = opts.strict
+    ? await renewingSubscriptions(sql, cal, nowSec)
+    : (await sql.query<SubRow>(SUBS, [cal])).map(toSub);
+  for (const sub of subs.filter((x) => opts.payerId === undefined || x.payerId === opts.payerId)) {
+    if (!(await cancelOne(sql, bot, sub, nowSec)) && opts.strict) throw new HttpError(502, 'Telegram не ответил. Попробуйте позже.');
+  }
 }
 
 async function everPaid(sql: Sql, cal: string): Promise<boolean> {
@@ -61,15 +81,15 @@ export async function getBilling(ctx: Ctx, cal: string): Promise<Billing> {
     'select c.paid_until, c.trial_until, u.name as payer from calendars c left join users u on u.id = c.paid_by where c.id = $1',
     [cal],
   );
-  const sub = await renewingSubscription(ctx.sql, cal, ctx.now);
+  const subs = await renewingSubscriptions(ctx.sql, cal, ctx.now);
   const [trial] = await ctx.sql.query('select 1 from trials where user_id = $1', [ctx.userId]);
   return {
     prices: { month: { ...PLANS.month }, year: { ...PLANS.year } },
     paidUntil: iso(c.paid_until),
     trialUntil: iso(c.trial_until),
     paidByName: c.payer,
-    renewing: sub !== null,
-    renewingMine: sub !== null && sub.payerId === ctx.userId,
+    renewing: subs.length > 0,
+    renewingMine: subs.some((x) => x.payerId === ctx.userId),
     trialAvailable: role === 'owner' && !trial && !(await everPaid(ctx.sql, cal)),
   };
 }
@@ -96,7 +116,8 @@ export async function postInvoice(ctx: Ctx, cal: string, req: Request, bot: BotA
   const url = await bot.createInvoiceLink({
     title: TITLE[plan],
     description: `Календарь «${c.name}»: 24 месяца вперёд, до 10 участников, учёт трат`,
-    payload: `v1|${cal}|${plan}|${ctx.userId}`,
+    // Своя метка у каждого счёта: продления и обновления подписки находят именно её (до 128 байт).
+    payload: `v2|${cal}|${plan}|${ctx.userId}|${[...crypto.getRandomValues(new Uint8Array(4))].map((b) => b.toString(16).padStart(2, '0')).join('')}`,
     stars: PLANS[plan].stars,
     subscription: PLANS[plan].renews,
   });
@@ -105,8 +126,8 @@ export async function postInvoice(ctx: Ctx, cal: string, req: Request, bot: BotA
 
 export async function postCancel(ctx: Ctx, cal: string, bot: BotApi): Promise<Billing> {
   await requireMember(ctx.sql, ctx.userId, cal);
-  const sub = await renewingSubscription(ctx.sql, cal, ctx.now);
-  if (!sub || sub.payerId !== ctx.userId) throw new HttpError(403, 'Отменить может тот, кто оплатил');
-  await cancelRenewal(ctx.sql, bot, cal, ctx.now, true);
+  const subs = await renewingSubscriptions(ctx.sql, cal, ctx.now);
+  if (!subs.some((x) => x.payerId === ctx.userId)) throw new HttpError(403, 'Отменить может тот, кто оплатил');
+  await cancelRenewal(ctx.sql, bot, cal, ctx.now, { payerId: ctx.userId, strict: true });
   return getBilling(ctx, cal);
 }

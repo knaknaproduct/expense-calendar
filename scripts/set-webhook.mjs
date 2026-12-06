@@ -43,7 +43,7 @@ if (!/^https:\/\//.test(app) || !token || !/^[A-Za-z0-9_-]{1,256}$/.test(secret)
 const res = await fetch(`https://api.telegram.org/bot${token}/setWebhook`, {
   method: 'POST',
   headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({ url: `${app}/api/bot/webhook`, secret_token: secret, allowed_updates: ['message', 'pre_checkout_query'] }),
+  body: JSON.stringify({ url: `${app}/api/bot/webhook`, secret_token: secret, allowed_updates: ['message', 'pre_checkout_query', 'subscription'] }),
 });
 const j = await res.json().catch(() => null);
 if (j?.ok) console.log('Готово: вебхук подключён.');

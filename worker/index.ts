@@ -18,6 +18,8 @@ export interface Env {
   WEBHOOK_SECRET: string;
   /** Номера Telegram администраторов через запятую (vars в wrangler.jsonc). */
   ADMIN_IDS: string;
+  /** Контакт для вопросов об оплате (vars в wrangler.jsonc), например @имя. */
+  SUPPORT_CONTACT?: string;
 }
 
 export default {
@@ -30,6 +32,7 @@ export default {
       now: () => Math.floor(Date.now() / 1000),
       bot: telegramBotApi(env.BOT_TOKEN),
       webhookSecret: env.WEBHOOK_SECRET ?? '',
+      support: env.SUPPORT_CONTACT ?? '',
       adminIds: (env.ADMIN_IDS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
     });
     return handle(req);

@@ -5,7 +5,8 @@
   "compatibility_flags": ["nodejs_compat"],
   // Имя бота без @: из него строятся ссылки-приглашения t.me/<бот>?startapp=inv_…
   // ADMIN_IDS — ваш номер Telegram (цифры), через запятую: им доступна команда /refund.
-  "vars": { "BOT_USERNAME": "CHANGE_ME_bot", "ADMIN_IDS": "" },
+  // SUPPORT_CONTACT — куда писать по оплате (ответ на /paysupport, обязателен по правилам Telegram), например "@ваше_имя".
+  "vars": { "BOT_USERNAME": "CHANGE_ME_bot", "ADMIN_IDS": "", "SUPPORT_CONTACT": "" },
   // Рассылка напоминаний (worker/index.ts, scheduled).
   "triggers": { "crons": ["*/10 * * * *"] },
   // Журнал запросов и ошибок в панели Cloudflare (Workers → expense-calendar → Logs). Суммы и имена в журнал не пишем.

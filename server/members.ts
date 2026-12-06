@@ -1,7 +1,7 @@
 // Календари и состав участников (описание, 5.1, 5.7).
 import { LIMITS } from '../shared/limits';
 import type { CalendarState } from '../shared/types';
-import { cancelRenewal, renewingSubscription } from './billing';
+import { cancelRenewal } from './billing';
 import type { BotApi } from './botApi';
 import { visibleTo } from './hidden';
 import { body, HttpError, str, UUID } from './http';
@@ -67,8 +67,7 @@ export async function deleteMember(ctx: Ctx, cal: string, who: string, bot: BotA
     await removeMember(tx, cal, who);
   });
   // Ушёл плательщик — автопродление отменяется, оплаченный срок остаётся (описание, 5.13).
-  const sub = await renewingSubscription(ctx.sql, cal, ctx.now);
-  if (sub && sub.payerId === removed) await cancelRenewal(ctx.sql, bot, cal, ctx.now);
+  await cancelRenewal(ctx.sql, bot, cal, ctx.now, { payerId: removed });
   return self ? null : loadState(ctx.sql, ctx.userId, cal, ctx.now);
 }
 

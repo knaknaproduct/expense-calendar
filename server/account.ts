@@ -1,5 +1,5 @@
 // Согласие и «Удалить мои данные» (описание, 5.10, 5.12).
-import { cancelRenewal, renewingSubscription } from './billing';
+import { cancelRenewal } from './billing';
 import type { BotApi } from './botApi';
 import { body } from './http';
 import { profile } from './reminderSettings';
@@ -24,8 +24,7 @@ export async function deleteMe(ctx: Ctx, bot: BotApi): Promise<void> {
     [ctx.userId],
   );
   for (const c of cals) {
-    const sub = await renewingSubscription(ctx.sql, c.calendar_id, ctx.now);
-    if (sub && (c.n === 1 || sub.payerId === ctx.userId)) await cancelRenewal(ctx.sql, bot, c.calendar_id, ctx.now);
+    await cancelRenewal(ctx.sql, bot, c.calendar_id, ctx.now, c.n === 1 ? {} : { payerId: ctx.userId });
   }
   await ctx.sql.tx(async (tx) => {
     await tx.query('select 1 from users where id = $1 for update', [ctx.userId]);

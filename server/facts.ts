@@ -5,7 +5,7 @@ import { addMonths } from '../shared/months';
 import type { CalendarState } from '../shared/types';
 import { entitlements } from './entitlements';
 import { bad, body, HttpError, UUID } from './http';
-import { loadState, requireMember, type Ctx } from './state';
+import { factsSince, loadState, requireMember, type Ctx } from './state';
 import type { Sql } from './sql';
 import { amount, uuid } from './validate';
 
@@ -27,7 +27,8 @@ export async function input(ctx: Ctx, cal: string, b: Record<string, unknown>): 
   if (typeof date !== 'string' || !DATE.test(date) || new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date) throw bad('Дата: ожидается ГГГГ-ММ-ДД');
   const now = await today(ctx.sql, ctx);
   if (date > now) throw bad('Нельзя записать трату на будущую дату');
-  if (date.slice(0, 7) < addMonths(now.slice(0, 7), -12)) throw bad('Записать можно траты не старше 12 месяцев');
+  // Обе границы: по месяцу человека и по окну loadState (UTC) — иначе запись сохранится, но не будет видна.
+  if (date.slice(0, 7) < addMonths(now.slice(0, 7), -12) || date < factsSince(ctx.now)) throw bad('Записать можно траты не старше 12 месяцев');
   const comment = b.comment === undefined ? '' : typeof b.comment === 'string' ? b.comment.trim() : null;
   if (comment === null || [...comment].length > 200) throw bad('Комментарий: до 200 символов');
   const [cat] = await ctx.sql.query('select 1 from categories where id = $1 and calendar_id = $2', [categoryId, cal]);

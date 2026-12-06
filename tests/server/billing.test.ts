@@ -19,9 +19,9 @@ async function subscribe(p: Pair, payer: 'owner' | 'member' = 'member', charge =
   const payerId = payer === 'owner' ? p.ownerId : p.memberId;
   const payerTg = String(payer === 'owner' ? p.ownerTg : p.memberTg);
   await ctx.db.query(
-    `insert into payments (id, calendar_id, payer_id, payer_tg, plan, stars, days, auto_renew, subscription_id)
-     values ($1, $2, $3, $4, 'month', 200, 30, true, $1)`,
-    [charge, p.cal, payerId, payerTg],
+    `insert into payments (id, calendar_id, payer_id, payer_tg, plan, stars, days, auto_renew, subscription_id, created_at)
+     values ($1, $2, $3, $4, 'month', 200, 30, true, $1, to_timestamp($5))`,
+    [charge, p.cal, payerId, payerTg, NOW - 10 * DAY], // оплачен 10 дней назад: срок до NOW + 20 дней
   );
   await ctx.db.query('update calendars set paid_until = to_timestamp($2), paid_by = $3 where id = $1', [p.cal, NOW + 20 * DAY, payerId]);
   return { charge, payerTg };
@@ -67,7 +67,7 @@ test('счёт: payload v1|cal|month|user, 200 звёзд, подписка; yea
   expect(r.status).toBe(200);
   expect(r.data.url).toMatch(/^https:\/\/t\.me\/\$invoice/);
   expect(ctx.bot.of('createInvoiceLink')[0].args[0]).toMatchObject({
-    title: 'Платная версия · месяц', payload: `v1|${p.cal}|month|${p.memberId}`, stars: 200, subscription: true,
+    title: 'Платная версия · месяц', payload: expect.stringMatching(new RegExp(`^v2\\|${p.cal}\\|month\\|${p.memberId}\\|[0-9a-f]{8}$`)), stars: 200, subscription: true,
   });
   await p.member('POST', `${p.base}/invoice`, { plan: 'year' });
   expect(ctx.bot.of('createInvoiceLink')[1].args[0]).toMatchObject({ title: 'Платная версия · год', stars: 1800, subscription: false });

@@ -95,6 +95,9 @@ export async function listCalendars(sql: Sql, userId: string) {
 const iso = (v: unknown): string | null => (v === null || v === undefined ? null : new Date(v as string).toISOString());
 
 /** Календарь целиком, как его видит пользователь. */
+/** С какого дня записи попадают в состояние: 1-е число месяца 12 месяцев назад, по UTC. */
+export const factsSince = (nowSec: number) => `${addMonths(new Date(nowSec * 1000).toISOString().slice(0, 7), -12)}-01`;
+
 export async function loadState(sql: Sql, userId: string, calendarId: string, nowSec: number): Promise<CalendarState> {
   const role = await requireMember(sql, userId, calendarId);
   const [mine] = await sql.query<{ reminders: boolean }>('select reminders from members where calendar_id = $1 and user_id = $2', [calendarId, userId]);
@@ -137,7 +140,7 @@ export async function loadState(sql: Sql, userId: string, calendarId: string, no
     [calendarId],
   );
 
-  const since = `${addMonths(new Date(nowSec * 1000).toISOString().slice(0, 7), -12)}-01`;
+  const since = factsSince(nowSec);
   const facts = await sql.query<Fact>(
     `select id, category_id as "categoryId", to_char(date, 'YYYY-MM-DD') as date, amount, comment, created_by as "createdBy"
        from facts where calendar_id = $1 and date >= $2::date order by date desc, created_at desc, id`,

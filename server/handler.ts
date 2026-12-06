@@ -27,6 +27,8 @@ export type Deps = {
   webhookSecret: string;
   /** Номера Telegram, которым доступна команда /refund. */
   adminIds: string[];
+  /** Контакт для вопросов об оплате (/paysupport), например @имя. */
+  support?: string;
 };
 
 async function health(deps: Deps): Promise<Response> {
@@ -51,7 +53,7 @@ async function webhook(req: Request, deps: Deps): Promise<Response> {
   const update = await req.json().catch(() => null);
   if (!update || typeof update !== 'object') return json(200, {});
   try {
-    await deps.withSql((sql) => handleUpdate(sql, { bot: deps.bot, botUsername: deps.botUsername, adminIds: deps.adminIds, now: deps.now() }, update));
+    await deps.withSql((sql) => handleUpdate(sql, { bot: deps.bot, botUsername: deps.botUsername, adminIds: deps.adminIds, support: deps.support ?? '', now: deps.now() }, update));
     return json(200, {});
   } catch (e) {
     console.error('webhook: ошибка, Telegram повторит', e instanceof Error ? e.message : 'unknown');
