@@ -142,3 +142,5 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 .colors input { appearance: none; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; margin: 0; border: 3px solid transparent; }
 .colors input:checked { border-color: var(--card); box-shadow: 0 0 0 2px var(--ink); }
 .btn:disabled { opacity: 0.5; cursor: default; }
+.income-dot { background: transparent; border: 2px solid var(--paid); }
+.tick-gap { width: 24px; flex: none; }

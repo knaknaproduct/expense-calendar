@@ -216,3 +216,27 @@ test('409: «Запись уже изменили», свежие данные, 
   await waitFor(() => expect(mutations()).toHaveLength(2));
   expect(mutations()[1].body).toMatchObject({ version: 2, title: 'Ипотека Сбер' });
 });
+
+test('«+ новый человек» без добавления не уходит на сервер', async () => {
+  const { mutations } = renderApp(demoState());
+  await openNew();
+  set('Кому', '__new');
+  set('Повод', 'День рождения');
+  set('День', '12');
+  set('Месяц', '3');
+  set('Сумма', '7000');
+  save();
+  expect(await screen.findByText('Добавьте человека или выберите из списка')).toBeInTheDocument();
+  expect(mutations()).toHaveLength(0);
+});
+
+test('номер новой траты есть и без crypto.randomUUID (старые телефоны)', async () => {
+  const { uuid } = await import('../../src/lib/uuid');
+  const original = crypto.randomUUID;
+  Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true });
+  try {
+    expect(uuid()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  } finally {
+    Object.defineProperty(crypto, 'randomUUID', { value: original, configurable: true });
+  }
+});

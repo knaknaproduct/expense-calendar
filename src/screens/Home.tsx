@@ -94,7 +94,7 @@ export function Home({ cal, onAdd, onOpen }: { cal: CalendarApi & { state: Calen
             Добавить трату
           </button>
         </div>
-      ) : sum.categories.length === 0 ? (
+      ) : sum.categories.length === 0 && sum.incomes.length === 0 ? (
         <p className="dim nothing">В этом месяце трат нет</p>
       ) : (
         <div className="list">
@@ -123,6 +123,31 @@ export function Home({ cal, onAdd, onOpen }: { cal: CalendarApi & { state: Calen
                 ))}
             </details>
           ))}
+          {sum.incomes.length > 0 && (
+            <details data-testid="incomes" open={open.has('incomes')}>
+              <summary
+                onClick={(e) => {
+                  e.preventDefault();
+                  flip('incomes');
+                }}
+              >
+                <span className="dot income-dot" />
+                Доходы
+                <span className="amt">{money(sum.income, c)}</span>
+              </summary>
+              {open.has('incomes') &&
+                sum.incomes.map((o) => (
+                  <div className="item" key={o.expense.id}>
+                    <span className="tick-gap" />
+                    <button className="item-body" onClick={() => onOpen(o.expense.id, o.month)}>
+                      <span className="nm">{o.expense.title}</span>
+                      <span className="dim">{dateText(o.month, o.day)}</span>
+                    </button>
+                    <span className="amt">{money(o.amount, c)}</span>
+                  </div>
+                ))}
+            </details>
+          )}
         </div>
       )}
 

@@ -6,6 +6,7 @@ import { Sheet } from '../components/Sheet';
 import type { ExpenseTarget } from '../lib/router';
 import { ApiError } from '../lib/api';
 import { amountText, parseAmount } from '../lib/parseAmount';
+import { uuid } from '../lib/uuid';
 import type { CalendarApi } from '../state/useCalendar';
 
 const KINDS: { kind: Kind; label: string }[] = [
@@ -65,6 +66,7 @@ type Built = { input: ExpenseInput } | { error: string };
 function build(f: Fields, original: Expense | null): Built {
   const amount = parseAmount(f.amount);
   const title = f.title.trim();
+  if (f.kind === 'gift' && f.personId === NEW_PERSON) return { error: 'Добавьте человека или выберите из списка' };
   if (!title) return { error: f.kind === 'gift' ? 'Укажите повод' : 'Укажите название' };
   if (amount === null) return { error: 'Введите сумму целым числом' };
   const day = f.day === '' ? null : Number(f.day);
@@ -110,7 +112,7 @@ export function ExpenseForm(props: {
   const expense = editing ? (s.expenses.find((e) => e.id === target.id) ?? null) : null;
   const atMonth = editing ? target.month : cal.current;
   const forPerson = typeof target === 'object' && 'person' in target ? target.person : '';
-  const newId = useRef(crypto.randomUUID());
+  const newId = useRef(uuid());
   const busy = useRef(false);
 
   const [original] = useState(() => (expense ? fromExpense(expense, occurrence(expense, atMonth)?.amount ?? expense.amounts.at(-1)!.amount) : null));

@@ -69,8 +69,8 @@ export async function patchExpense(ctx: Ctx, cal: string, id: string, req: Reque
   const version = int(b.version, 'Версия', 1, 2 ** 31 - 1);
   const at = month(b.month);
   await ctx.sql.tx(async (tx) => {
+    if (UUID.test(id)) await tx.query('select 1 from expenses where id = $1 and calendar_id = $2 for update', [id, cal]); // сначала блокировка, потом версия
     const e = await loadExpense(ctx, cal, id, tx);
-    await tx.query('select 1 from expenses where id = $1 for update', [id]);
     if (e.version !== version) throw conflict();
 
     if (b.scope === 'month') {
@@ -89,7 +89,10 @@ export async function patchExpense(ctx: Ctx, cal: string, id: string, req: Reque
       if (!sameSchedule(e, input) && at > e.firstMonth && e.every !== null) {
         // Расписание меняется с середины: старая трата заканчивается, новая начинается с теми же отметками.
         const newId = crypto.randomUUID();
-        await insertExpense(tx, cal, newId, input, ctx.userId);
+        // Новая часть начинается не раньше месяца изменения: форма присылает прежний первый месяц.
+        const tail = { ...input, firstMonth: input.firstMonth > at ? input.firstMonth : at };
+        if (tail.lastMonth !== null && tail.lastMonth < tail.firstMonth) throw bad('Последний месяц раньше первого');
+        await insertExpense(tx, cal, newId, tail, ctx.userId);
         await tx.query('update expense_months set expense_id = $2 where expense_id = $1 and month >= $3', [id, newId, at]);
         await tx.query('update expenses set last_month = $2 where id = $1', [id, addMonths(at, -1)]);
         await tx.query('delete from expense_amounts where expense_id = $1 and from_month > $2', [id, addMonths(at, -1)]);

@@ -144,3 +144,13 @@ test('ошибка загрузки: текст и «Повторить»', asyn
   fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
   expect(await screen.findByText('Осталось оплатить')).toBeInTheDocument();
 });
+
+test('доходы месяца видны списком и открываются для изменения', async () => {
+  renderApp(withIncome());
+  const incomes = await screen.findByTestId('incomes');
+  fireEvent.click(within(incomes).getByText('Доходы'));
+  expect(within(incomes).queryByRole('checkbox')).toBeNull();
+  fireEvent.click(within(incomes).getByText('Зарплата'));
+  expect(await screen.findByRole('heading', { name: 'Изменить трату' })).toBeInTheDocument();
+  expect(screen.getByLabelText('Название')).toHaveValue('Зарплата');
+});

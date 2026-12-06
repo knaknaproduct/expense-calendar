@@ -99,6 +99,17 @@ test('новое число платежа делит трату и сохран
   expect(occurrences(s, '2027-05')).toMatchObject([{ day: 15, amount: 25000 }]);
 });
 
+test('новое число с прежним первым месяцем (как шлёт форма): прошлые месяцы не удваиваются', async () => {
+  const f = await fresh();
+  const input = mortgage(f);
+  const { e } = await add(f, input);
+  const s: CalendarState = (await f.call('PATCH', `${f.base}/expenses/${e.id}`, following(input, '2027-02', 1, { day: 15 }))).data;
+  expect(s.expenses.map((x) => x.firstMonth).sort()).toEqual(['2026-12', '2027-02']);
+  expect(occurrences(s, '2026-12')).toMatchObject([{ day: 5 }]);
+  expect(occurrences(s, '2027-01')).toMatchObject([{ day: 5 }]);
+  expect(occurrences(s, '2027-02')).toMatchObject([{ day: 15 }]);
+});
+
 test('изменение расписания с первого месяца меняет трату на месте', async () => {
   const f = await fresh();
   const input = mortgage(f);
