@@ -1,0 +1,17 @@
+import type { Currency } from './types';
+
+/** Ограничения на один календарь (описание, 6.4). */
+export const LIMITS = { expenses: 500, people: 200, categories: 50 } as const;
+
+export const MIN_AMOUNT = 1;
+export const MAX_AMOUNT = 1_000_000_000;
+
+export const CURRENCIES: Currency[] = ['RUB', 'BYN', 'KZT', 'UZS', 'USD', 'EUR'];
+
+/** Категории нового календаря, в этом порядке. Первая — для подарков по умолчанию. */
+export const DEFAULT_CATEGORIES = [
+  { name: 'Подарки и праздники', color: '#d4523f' },
+  { name: 'Кредиты', color: '#3566b8' },
+  { name: 'Дом', color: '#23907f' },
+  { name: 'Базовые потребности', color: '#b98516' },
+] as const;
