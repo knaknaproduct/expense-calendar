@@ -27,7 +27,7 @@ export async function patchCalendar(ctx: Ctx, cal: string, req: Request): Promis
   if (b.hintEnabled !== undefined) {
     await ctx.sql.query('update calendars set hint_enabled = $2 where id = $1', [cal, bool(b.hintEnabled, 'Подсказка')]);
   }
-  return loadState(ctx.sql, ctx.userId, cal);
+  return loadState(ctx.sql, ctx.userId, cal, ctx.now);
 }
 
 export async function putSavings(ctx: Ctx, cal: string, req: Request): Promise<CalendarState> {
@@ -36,7 +36,7 @@ export async function putSavings(ctx: Ctx, cal: string, req: Request): Promise<C
   await ctx.sql.query('update calendars set savings = $2, savings_updated_at = to_timestamp($3), savings_updated_by = $4 where id = $1', [
     cal, value, ctx.now, ctx.userId,
   ]);
-  return loadState(ctx.sql, ctx.userId, cal);
+  return loadState(ctx.sql, ctx.userId, cal, ctx.now);
 }
 
 async function count(ctx: Ctx, table: 'categories' | 'people' | 'expenses', cal: string): Promise<number> {
@@ -59,7 +59,7 @@ export async function categoriesRoute(ctx: Ctx, cal: string, req: Request, id: s
         [cal, name, c],
       );
     });
-    return loadState(sql, ctx.userId, cal);
+    return loadState(sql, ctx.userId, cal, ctx.now);
   }
   if (id === undefined || !UUID.test(id)) throw notFound();
   const [row] = await sql.query('select 1 from categories where id = $1 and calendar_id = $2', [id, cal]);
@@ -69,7 +69,7 @@ export async function categoriesRoute(ctx: Ctx, cal: string, req: Request, id: s
     const b = await body(req);
     if (b.name !== undefined) await sql.query('update categories set name = $2 where id = $1', [id, str(b.name, 'Название', 1, 40)]);
     if (b.color !== undefined) await sql.query('update categories set color = $2 where id = $1', [id, color(b.color)]);
-    return loadState(sql, ctx.userId, cal);
+    return loadState(sql, ctx.userId, cal, ctx.now);
   }
   if (req.method === 'DELETE') {
     const toRaw = new URL(req.url).searchParams.get('to');
@@ -86,7 +86,7 @@ export async function categoriesRoute(ctx: Ctx, cal: string, req: Request, id: s
       }
       await tx.query('delete from categories where id = $1', [id]);
     });
-    return loadState(sql, ctx.userId, cal);
+    return loadState(sql, ctx.userId, cal, ctx.now);
   }
   throw notFound();
 }
@@ -101,14 +101,14 @@ export async function peopleRoute(ctx: Ctx, cal: string, req: Request, id: strin
       if ((await count({ ...ctx, sql: tx }, 'people', cal)) >= LIMITS.people) throw new HttpError(409, `Не больше ${LIMITS.people} человек`);
       await tx.query('insert into people (calendar_id, name, created_at) values ($1, $2, clock_timestamp())', [cal, name]);
     });
-    return loadState(sql, ctx.userId, cal);
+    return loadState(sql, ctx.userId, cal, ctx.now);
   }
   if (id === undefined || !UUID.test(id)) throw notFound();
   const [row] = await sql.query('select 1 from people where id = $1 and calendar_id = $2', [id, cal]);
   if (!row) throw notFound();
   if (req.method === 'PATCH') {
     await sql.query('update people set name = $2 where id = $1', [id, str((await body(req)).name, 'Имя', 1, 40)]);
-    return loadState(sql, ctx.userId, cal);
+    return loadState(sql, ctx.userId, cal, ctx.now);
   }
   if (req.method === 'DELETE') {
     // Удаляются только видимые удаляющему траты; карточка остаётся, пока у человека есть скрытые от него (описание, 5.7).
@@ -116,7 +116,7 @@ export async function peopleRoute(ctx: Ctx, cal: string, req: Request, id: strin
       await tx.query(`delete from expenses e where e.person_id = $1 and ${visibleTo('e', '$2')}`, [id, ctx.userId]);
       await tx.query('delete from people p where p.id = $1 and not exists (select 1 from expenses e where e.person_id = p.id)', [id]);
     });
-    return loadState(sql, ctx.userId, cal);
+    return loadState(sql, ctx.userId, cal, ctx.now);
   }
   throw notFound();
 }

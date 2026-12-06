@@ -1,5 +1,7 @@
 // Приглашения по ссылке (описание, 5.1, 6.4): в базе только хеш кода, использование одноразовое.
-import { LIMITS } from '../shared/limits';
+import { fullText, LIMITS } from '../shared/limits';
+
+export { fullText };
 import { entitlements } from './entitlements';
 import { visibleTo } from './hidden';
 import { body, HttpError, UUID } from './http';
@@ -14,10 +16,6 @@ const GONE = {
   revoked: 'Ссылку отозвали. Попросите новую.',
 } as const;
 const notFound = () => new HttpError(404, 'Ссылка не найдена. Попросите новую.');
-
-const plural = (n: number, one: string, few: string, many: string) =>
-  n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many;
-export const fullText = (n: number) => `В календаре уже ${n} ${plural(n, 'участник', 'участника', 'участников')}`;
 
 async function hash(code: string): Promise<string> {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code));

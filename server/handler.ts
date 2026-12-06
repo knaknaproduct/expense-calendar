@@ -49,7 +49,7 @@ async function route(ctx: Ctx, req: Request, r: string[], deps: Deps): Promise<R
   if (r[0] === 'calendars' && r.length >= 2) {
     const [, cal, part, id, sub, m, last] = r;
     const m_ = req.method;
-    if (r.length === 2 && m_ === 'GET') return json(200, await loadState(sql, userId, cal));
+    if (r.length === 2 && m_ === 'GET') return json(200, await loadState(sql, userId, cal, ctx.now));
     if (r.length === 2 && m_ === 'PATCH') return json(200, await patchCalendar(ctx, cal, req));
     if (r.length === 3 && part === 'reminders' && m_ === 'PUT') return json(200, await putReminders(ctx, cal, req));
     if (r.length === 3 && part === 'savings' && m_ === 'PUT') return json(200, await putSavings(ctx, cal, req));

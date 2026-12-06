@@ -33,6 +33,7 @@ export function demoState(): CalendarState {
     id: 'cal',
     me: 'u-me',
     myReminders: true,
+    entitlements: { members: 2, aheadMonths: 6, paid: [] },
     members: [{ userId: 'u-me', name: 'Ник', role: 'owner' }],
     name: 'Семья',
     currency: 'RUB',

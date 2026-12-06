@@ -53,6 +53,18 @@ export interface Expense {
   hiddenFrom: string[];
 }
 
+/** Платные функции (описание, 5.13). */
+export type Feature = 'facts';
+
+/** Что доступно календарю сейчас; приходит с сервера, приложение только прячет или показывает кнопки. */
+export interface Entitlements {
+  /** Сколько участников может быть в календаре. */
+  members: number;
+  /** Сколько месяцев после текущего видно. */
+  aheadMonths: number;
+  paid: Feature[];
+}
+
 export interface Member {
   userId: string;
   name: string;
@@ -64,6 +76,7 @@ export interface CalendarState {
   me: string;
   /** Участники по дате вступления. */
   members: Member[];
+  entitlements: Entitlements;
   /** «Мои напоминания» в этом календаре. */
   myReminders: boolean;
   id: string;

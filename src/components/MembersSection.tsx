@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FREE_MEMBERS } from '../../shared/limits';
+import { fullText } from '../../shared/limits';
 import type { CalendarState, Member } from '../../shared/types';
 import { api } from '../lib/api';
 import { dateText } from '../lib/format';
@@ -20,7 +20,7 @@ export function MembersSection({ cal, onError }: { cal: CalendarApi & { state: C
   const [picked, setPicked] = useState<Member | null>(null);
   const [confirm, setConfirm] = useState<'remove' | 'owner' | 'leave' | 'delete' | null>(null);
   const [typed, setTyped] = useState('');
-  const full = s.members.length >= FREE_MEMBERS;
+  const full = s.members.length >= s.entitlements.members;
   const fail = (e: unknown) => onError(e instanceof Error ? e.message : 'Не удалось');
 
   const loadInvites = useCallback(() => {
@@ -63,7 +63,7 @@ export function MembersSection({ cal, onError }: { cal: CalendarApi & { state: C
         })}
         {owner &&
           (full ? (
-            <div className="row dim">В календаре уже {FREE_MEMBERS} участника</div>
+            <div className="row dim">{fullText(s.members.length)}</div>
           ) : (
             <button className="row link" onClick={() => setInviting(true)}>
               Пригласить по ссылке

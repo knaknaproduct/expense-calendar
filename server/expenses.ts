@@ -38,7 +38,7 @@ async function insertExpense(sql: Sql, cal: string, id: string, input: ExpenseIn
 /** Трата этого календаря в виде, как её видит клиент; 404, если нет. */
 async function loadExpense(ctx: Ctx, cal: string, id: string, sql: Sql = ctx.sql): Promise<Expense> {
   await visibleExpense(sql, ctx.userId, cal, id);
-  const state = await loadState(sql, ctx.userId, cal);
+  const state = await loadState(sql, ctx.userId, cal, ctx.now);
   return state.expenses.find((e) => e.id === id)!;
 }
 
@@ -61,7 +61,7 @@ export async function createExpense(ctx: Ctx, cal: string, req: Request): Promis
     await setHidden(tx, id, hiddenFrom);
   });
   await resetChecked(ctx.sql, cal);
-  return loadState(ctx.sql, ctx.userId, cal);
+  return loadState(ctx.sql, ctx.userId, cal, ctx.now);
 }
 
 const sameSchedule = (e: Expense, i: ExpenseInput) => e.firstMonth === i.firstMonth && e.day === i.day && e.every === i.every;
@@ -120,7 +120,7 @@ export async function patchExpense(ctx: Ctx, cal: string, id: string, req: Reque
     await tx.query('update expenses set version = version + 1 where id = $1', [id]);
   });
   await resetChecked(ctx.sql, cal);
-  return loadState(ctx.sql, ctx.userId, cal);
+  return loadState(ctx.sql, ctx.userId, cal, ctx.now);
 }
 
 export async function deleteExpense(ctx: Ctx, cal: string, id: string, req: Request): Promise<CalendarState> {
@@ -151,7 +151,7 @@ export async function deleteExpense(ctx: Ctx, cal: string, id: string, req: Requ
     } else throw bad('Укажите, что удалить');
     await tx.query('update expenses set version = version + 1 where id = $1', [id]);
   });
-  return loadState(ctx.sql, ctx.userId, cal);
+  return loadState(ctx.sql, ctx.userId, cal, ctx.now);
 }
 
 /** Отметка «оплачено» передаётся как состояние: повтор ничего не меняет. */
@@ -190,7 +190,7 @@ export async function setPaid(ctx: Ctx, cal: string, id: string, rawMonth: strin
       if (back > 0) await tx.query('update calendars set savings = least(coalesce(savings, 0) + $2, 1000000000) where id = $1', [cal, back]);
     }
   });
-  return loadState(ctx.sql, ctx.userId, cal);
+  return loadState(ctx.sql, ctx.userId, cal, ctx.now);
 }
 
 /** Список «скрыть от» (описание, 5.7). */
@@ -204,5 +204,5 @@ export async function putHidden(ctx: Ctx, cal: string, id: string, req: Request)
     await setHidden(tx, id, await checkHidden(tx, cal, row.created_by, b.userIds));
   });
   await resetChecked(ctx.sql, cal); // снятое скрытие открывает запись для напоминаний
-  return loadState(ctx.sql, ctx.userId, cal);
+  return loadState(ctx.sql, ctx.userId, cal, ctx.now);
 }

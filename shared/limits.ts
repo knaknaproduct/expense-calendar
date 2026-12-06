@@ -1,10 +1,12 @@
 import type { Currency } from './types';
 
 /** Ограничения на один календарь (описание, 6.4). */
-export const LIMITS = { expenses: 500, people: 200, categories: 50, ownCalendars: 2, calendars: 10, members: 10 } as const;
+export const LIMITS = { expenses: 500, people: 200, categories: 50, ownCalendars: 2, calendars: 10, members: 10, factsPerMonth: 500 } as const;
 
-/** Участников в календаре бесплатно (описание, 5.13); сервер проверяет через entitlements(). */
-export const FREE_MEMBERS = 2;
+const plural = (n: number, one: string, few: string, many: string) =>
+  n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many;
+/** «В календаре уже 2 участника» — и на сервере, и в приложении. */
+export const fullText = (n: number) => `В календаре уже ${n} ${plural(n, 'участник', 'участника', 'участников')}`;
 
 export const MIN_AMOUNT = 1;
 export const MAX_AMOUNT = 1_000_000_000;

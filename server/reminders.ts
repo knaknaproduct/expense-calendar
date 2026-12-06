@@ -63,14 +63,14 @@ async function unclaim(sql: Sql, userId: string, rows: Claim[]): Promise<void> {
 }
 
 /** Что напомнить человеку сегодня, по календарям с включёнными «Моими напоминаниями». */
-async function collect(sql: Sql, userId: string, timezone: string, today: Day): Promise<ReminderGroup[]> {
+async function collect(sql: Sql, userId: string, timezone: string, today: Day, nowSec: number): Promise<ReminderGroup[]> {
   const cals = await sql.query<{ calendar_id: string }>(
     'select calendar_id from members where user_id = $1 and reminders order by joined_at, calendar_id',
     [userId],
   );
   const groups: ReminderGroup[] = [];
   for (const { calendar_id } of cals) {
-    const s = await loadState(sql, userId, calendar_id);
+    const s = await loadState(sql, userId, calendar_id, nowSec);
     const rows = await sql.query<{ id: string; created_at: unknown }>('select id, created_at from expenses where calendar_id = $1', [calendar_id]);
     const created = new Map(rows.map((r) => [r.id, localClock(timezone, new Date(r.created_at as string))?.day ?? today]));
     const items = dueReminders(s.expenses, today, (id) => created.get(id) ?? today);
@@ -101,7 +101,7 @@ export async function runReminders(deps: {
       const clock = localClock(u.timezone, at);
       if (!clock || clock.hour < u.remind_hour || (u.checked !== null && u.checked >= clock.day)) continue;
       try {
-        const groups = await collect(sql, u.id, u.timezone, clock.day);
+        const groups = await collect(sql, u.id, u.timezone, clock.day, deps.now);
         const wanted = groups.flatMap((g) => g.items.flatMap((d) => d.days.map((days) => ({ expense_id: d.expense.id, occurs_on: d.date, days }))));
         const got = await claim(sql, u.id, wanted);
         const fresh = new Set(got.map((c) => `${c.expense_id}/${c.occurs_on}`));

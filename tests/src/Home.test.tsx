@@ -20,6 +20,21 @@ test('текущий месяц: осталось оплатить и шесть
   expect(screen.getByRole('button', { name: /^Декабрь 2026/ })).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('платный календарь: лента до декабря 2028 (24 месяца после текущего)', async () => {
+  renderApp({ ...demoState(), entitlements: { members: 10, aheadMonths: 24, paid: ['facts'] } });
+  await screen.findByText('Осталось оплатить');
+  const bars = screen.getAllByRole('button', { name: /^\S+ \d{4}: / });
+  expect(bars).toHaveLength(37);
+  expect(bars[bars.length - 1]).toHaveAccessibleName(/^Декабрь 2028/);
+});
+
+test('бесплатный: последний столбик — июнь 2027', async () => {
+  renderApp(demoState());
+  await screen.findByText('Осталось оплатить');
+  const bars = screen.getAllByRole('button', { name: /^\S+ \d{4}: / });
+  expect(bars[bars.length - 1]).toHaveAccessibleName(/^Июнь 2027/);
+});
+
 test('доходы: строка «Доходы · Обязательные · Свободно»', async () => {
   renderApp(withIncome());
   fireEvent.click(await bar(/^Март 2027/));

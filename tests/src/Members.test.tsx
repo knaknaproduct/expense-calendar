@@ -52,6 +52,20 @@ test('два участника: пригласить нельзя', async () =>
   expect(screen.getByText('В календаре уже 2 участника')).toBeInTheDocument();
 });
 
+test('платный календарь: при двух участниках приглашать можно', async () => {
+  renderApp({ ...withAnya(), entitlements: { members: 10, aheadMonths: 24, paid: ['facts'] } });
+  await openSettings();
+  expect(screen.getByRole('button', { name: 'Пригласить по ссылке' })).toBeInTheDocument();
+});
+
+test('платный срок кончился при трёх участниках: «В календаре уже 3 участника»', async () => {
+  const s = withAnya();
+  renderApp({ ...s, members: [...s.members, { userId: 'u-petya', name: 'Петя', role: 'editor' }] });
+  await openSettings();
+  expect(screen.queryByRole('button', { name: 'Пригласить по ссылке' })).toBeNull();
+  expect(screen.getByText('В календаре уже 3 участника')).toBeInTheDocument();
+});
+
 test('действующие ссылки можно отозвать', async () => {
   const { mutations } = renderApp(demoState(), {
     routes: {

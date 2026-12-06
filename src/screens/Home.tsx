@@ -12,7 +12,6 @@ import type { CalendarApi } from '../state/useCalendar';
 
 /** Месяцев в ленте до и после текущего (бесплатный обзор, описание 5.13). */
 export const BACK_MONTHS = 12;
-export const AHEAD_MONTHS = 6;
 
 const itemTitle = (s: CalendarState, o: Occurrence) => {
   const person = o.expense.personId && s.people.find((p) => p.id === o.expense.personId);
@@ -32,7 +31,7 @@ export function Home({ cal, onAdd, onOpen }: { cal: CalendarApi & { state: Calen
 
   const months = useMemo(
     () =>
-      Array.from({ length: BACK_MONTHS + 1 + AHEAD_MONTHS }, (_, i) => addMonths(current, i - BACK_MONTHS)).map((month) => ({
+      Array.from({ length: BACK_MONTHS + 1 + s.entitlements.aheadMonths }, (_, i) => addMonths(current, i - BACK_MONTHS)).map((month) => ({
         month,
         summary: monthSummary(s, month),
       })),

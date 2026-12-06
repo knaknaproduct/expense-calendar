@@ -27,7 +27,7 @@ export async function putReminders(ctx: Ctx, cal: string, req: Request) {
   const on = bool((await body(req)).on, 'Мои напоминания');
   await ctx.sql.query('update members set reminders = $3 where calendar_id = $1 and user_id = $2', [cal, ctx.userId, on]);
   if (on) await ctx.sql.query('update users set reminders_checked_on = null where id = $1', [ctx.userId]);
-  return loadState(ctx.sql, ctx.userId, cal);
+  return loadState(ctx.sql, ctx.userId, cal, ctx.now);
 }
 
 /** Траты календаря изменились: рассылка пересчитает всех его участников. */

@@ -61,7 +61,7 @@ export async function deleteMember(ctx: Ctx, cal: string, who: string): Promise<
     if (!m) throw new HttpError(404, 'Не найдено');
     await removeMember(tx, cal, who);
   });
-  return self ? null : loadState(ctx.sql, ctx.userId, cal);
+  return self ? null : loadState(ctx.sql, ctx.userId, cal, ctx.now);
 }
 
 export async function putOwner(ctx: Ctx, cal: string, req: Request): Promise<CalendarState> {
@@ -75,5 +75,5 @@ export async function putOwner(ctx: Ctx, cal: string, req: Request): Promise<Cal
     await tx.query("update members set role = 'editor' where calendar_id = $1 and user_id = $2", [cal, ctx.userId]);
     await tx.query("update members set role = 'owner' where calendar_id = $1 and user_id = $2", [cal, target]);
   });
-  return loadState(ctx.sql, ctx.userId, cal);
+  return loadState(ctx.sql, ctx.userId, cal, ctx.now);
 }

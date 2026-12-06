@@ -1,5 +1,6 @@
 // Пользователь, участие в календаре и чтение календаря целиком.
 import { validTimeZone } from '../shared/days';
+import { entitlements } from './entitlements';
 import { DEFAULT_CATEGORIES } from '../shared/limits';
 import { visibleTo } from './hidden';
 import type { CalendarState, Currency, Every, Expense, Kind, Member, Role } from '../shared/types';
@@ -93,7 +94,7 @@ export async function listCalendars(sql: Sql, userId: string) {
 const iso = (v: unknown): string | null => (v === null || v === undefined ? null : new Date(v as string).toISOString());
 
 /** Календарь целиком, как его видит пользователь. */
-export async function loadState(sql: Sql, userId: string, calendarId: string): Promise<CalendarState> {
+export async function loadState(sql: Sql, userId: string, calendarId: string, nowSec: number): Promise<CalendarState> {
   const role = await requireMember(sql, userId, calendarId);
   const [mine] = await sql.query<{ reminders: boolean }>('select reminders from members where calendar_id = $1 and user_id = $2', [calendarId, userId]);
   const [cal] = await sql.query<{ name: string; currency: Currency; hint_enabled: boolean; savings: number | null; savings_updated_at: unknown }>(
@@ -152,7 +153,7 @@ export async function loadState(sql: Sql, userId: string, calendarId: string): P
   }
 
   return {
-    id: calendarId, me: userId, members, myReminders: mine.reminders, name: cal.name, currency: cal.currency, role, hintEnabled: cal.hint_enabled,
+    id: calendarId, me: userId, members, myReminders: mine.reminders, entitlements: await entitlements(sql, calendarId, nowSec), name: cal.name, currency: cal.currency, role, hintEnabled: cal.hint_enabled,
     savings: cal.savings, savingsUpdatedAt: iso(cal.savings_updated_at), categories, people, expenses,
   };
 }
