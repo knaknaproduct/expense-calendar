@@ -2,6 +2,7 @@ import { verifyInitData } from './auth';
 import { HttpError, json, routeOf } from './http';
 import type { Sql } from './sql';
 import { createExpense, deleteExpense, patchExpense, putHidden, setPaid } from './expenses';
+import { deleteCalendar, deleteMember, postCalendar, putOwner } from './members';
 import { categoriesRoute, patchCalendar, peopleRoute, putSavings } from './lists';
 import { ensureUser, listCalendars, loadState, type Ctx } from './state';
 
@@ -29,6 +30,13 @@ async function route(ctx: Ctx, req: Request, r: string[]): Promise<Response> {
     const [user] = await sql.query<{ name: string }>('select name from users where id = $1', [userId]);
     return json(200, { name: user.name, calendars: await listCalendars(sql, userId) });
   }
+  if (r[0] === 'calendars' && r.length === 1 && req.method === 'POST') return json(201, await postCalendar(ctx, req));
+  if (r[0] === 'calendars' && r.length === 2 && req.method === 'DELETE') return (await deleteCalendar(ctx, r[1]), new Response(null, { status: 204 }));
+  if (r[0] === 'calendars' && r.length === 4 && r[2] === 'members' && req.method === 'DELETE') {
+    const s = await deleteMember(ctx, r[1], r[3]);
+    return s ? json(200, s) : new Response(null, { status: 204 });
+  }
+  if (r[0] === 'calendars' && r.length === 3 && r[2] === 'owner' && req.method === 'PUT') return json(200, await putOwner(ctx, r[1], req));
   if (r[0] === 'calendars' && r.length >= 2) {
     const [, cal, part, id, sub, m, last] = r;
     const m_ = req.method;
