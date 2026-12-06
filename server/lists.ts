@@ -2,6 +2,7 @@
 import { CURRENCIES, LIMITS } from '../shared/limits';
 import type { CalendarState, Currency } from '../shared/types';
 import { bad, body, HttpError, str, UUID } from './http';
+import { visibleTo } from './hidden';
 import { loadState, requireMember, type Ctx } from './state';
 import { bool, int, uuid } from './validate';
 
@@ -110,7 +111,11 @@ export async function peopleRoute(ctx: Ctx, cal: string, req: Request, id: strin
     return loadState(sql, ctx.userId, cal);
   }
   if (req.method === 'DELETE') {
-    await sql.query('delete from people where id = $1', [id]); // траты человека удаляются каскадом
+    // Удаляются только видимые удаляющему траты; карточка остаётся, пока у человека есть скрытые от него (описание, 5.7).
+    await sql.tx(async (tx) => {
+      await tx.query(`delete from expenses e where e.person_id = $1 and ${visibleTo('e', '$2')}`, [id, ctx.userId]);
+      await tx.query('delete from people p where p.id = $1 and not exists (select 1 from expenses e where e.person_id = p.id)', [id]);
+    });
     return loadState(sql, ctx.userId, cal);
   }
   throw notFound();

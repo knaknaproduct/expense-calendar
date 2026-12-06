@@ -18,6 +18,8 @@ export function exp(over: Partial<Expense> & { amount?: number }): Expense {
     version: 1,
     amounts: [{ fromMonth: firstMonth, amount }],
     months: [],
+    createdBy: 'u-me',
+    hiddenFrom: [],
     ...rest,
   };
 }
@@ -29,6 +31,8 @@ const gift = (title: string, personId: string | null, firstMonth: string, day: n
 export function demoState(): CalendarState {
   return {
     id: 'cal',
+    me: 'u-me',
+    members: [{ userId: 'u-me', name: 'Ник', role: 'owner' }],
     name: 'Семья',
     currency: 'RUB',
     role: 'owner',

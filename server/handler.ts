@@ -1,7 +1,7 @@
 import { verifyInitData } from './auth';
 import { HttpError, json, routeOf } from './http';
 import type { Sql } from './sql';
-import { createExpense, deleteExpense, patchExpense, setPaid } from './expenses';
+import { createExpense, deleteExpense, patchExpense, putHidden, setPaid } from './expenses';
 import { categoriesRoute, patchCalendar, peopleRoute, putSavings } from './lists';
 import { ensureUser, listCalendars, loadState, type Ctx } from './state';
 
@@ -41,6 +41,7 @@ async function route(ctx: Ctx, req: Request, r: string[]): Promise<Response> {
       if (r.length === 3 && m_ === 'POST') return json(200, await createExpense(ctx, cal, req));
       if (r.length === 4 && m_ === 'PATCH') return json(200, await patchExpense(ctx, cal, id, req));
       if (r.length === 4 && m_ === 'DELETE') return json(200, await deleteExpense(ctx, cal, id, req));
+      if (r.length === 5 && sub === 'hidden' && m_ === 'PUT') return json(200, await putHidden(ctx, cal, id, req));
       if (r.length === 7 && sub === 'months' && last === 'paid' && m_ === 'PUT') return json(200, await setPaid(ctx, cal, id, m, req));
     }
   }

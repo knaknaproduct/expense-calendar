@@ -1,6 +1,7 @@
 // Пользователь, участие в календаре и чтение календаря целиком.
 import { DEFAULT_CATEGORIES } from '../shared/limits';
-import type { CalendarState, Currency, Every, Expense, Kind, Role } from '../shared/types';
+import { visibleTo } from './hidden';
+import type { CalendarState, Currency, Every, Expense, Kind, Member, Role } from '../shared/types';
 import { HttpError, UUID } from './http';
 import type { Sql } from './sql';
 
@@ -94,10 +95,18 @@ export async function loadState(sql: Sql, userId: string, calendarId: string): P
   );
   const rows = await sql.query<{
     id: string; kind: Kind; category_id: string | null; person_id: string | null; title: string; first_month: string;
-    day: number | null; every: Every; last_month: string | null; remind_days: number[]; version: number;
+    day: number | null; every: Every; last_month: string | null; remind_days: number[]; version: number; created_by: string | null;
   }>(
-    `select id, kind, category_id, person_id, title, first_month, day, every, last_month, remind_days, version
-       from expenses where calendar_id = $1 order by created_at, id`,
+    `select id, kind, category_id, person_id, title, first_month, day, every, last_month, remind_days, version, created_by
+       from expenses e where calendar_id = $1 and ${visibleTo('e', '$2')} order by created_at, id`,
+    [calendarId, userId],
+  );
+  const members = await sql.query<Member>(
+    'select m.user_id as "userId", u.name, m.role from members m join users u on u.id = m.user_id where m.calendar_id = $1 order by m.joined_at, m.user_id',
+    [calendarId],
+  );
+  const hidden = await sql.query<{ expense_id: string; user_id: string }>(
+    'select h.expense_id, h.user_id from expense_hidden h join expenses e on e.id = h.expense_id where e.calendar_id = $1 order by h.user_id',
     [calendarId],
   );
   const amounts = await sql.query<{ expense_id: string; from_month: string; amount: number }>(
@@ -116,18 +125,19 @@ export async function loadState(sql: Sql, userId: string, calendarId: string): P
     const e: Expense = {
       id: r.id, kind: r.kind, categoryId: r.category_id, personId: r.person_id, title: r.title,
       firstMonth: r.first_month, day: r.day, every: r.every, lastMonth: r.last_month,
-      remindDays: r.remind_days.map(Number), version: r.version, amounts: [], months: [],
+      remindDays: r.remind_days.map(Number), version: r.version, amounts: [], months: [], createdBy: r.created_by, hiddenFrom: [],
     };
     byExpense.set(e.id, e);
     return e;
   });
+  for (const h of hidden) byExpense.get(h.expense_id)?.hiddenFrom.push(h.user_id);
   for (const a of amounts) byExpense.get(a.expense_id)?.amounts.push({ fromMonth: a.from_month, amount: a.amount });
   for (const m of months) {
     byExpense.get(m.expense_id)?.months.push({ month: m.month, amount: m.amount, skipped: m.skipped, paid: m.paid_at !== null, fromSavings: m.from_savings });
   }
 
   return {
-    id: calendarId, name: cal.name, currency: cal.currency, role, hintEnabled: cal.hint_enabled,
+    id: calendarId, me: userId, members, name: cal.name, currency: cal.currency, role, hintEnabled: cal.hint_enabled,
     savings: cal.savings, savingsUpdatedAt: iso(cal.savings_updated_at), categories, people, expenses,
   };
 }

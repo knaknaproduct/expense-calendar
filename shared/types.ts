@@ -47,9 +47,23 @@ export interface Expense {
   /** Сумма с указанного месяца; действует последняя запись с fromMonth не позже нужного месяца. */
   amounts: { fromMonth: Month; amount: number }[];
   months: ExpenseMonth[];
+  /** Автор; null, если удалил свои данные. */
+  createdBy: string | null;
+  /** От кого скрыта (видно только тем, кто её видит). */
+  hiddenFrom: string[];
+}
+
+export interface Member {
+  userId: string;
+  name: string;
+  role: Role;
 }
 
 export interface CalendarState {
+  /** Мой внутренний номер. */
+  me: string;
+  /** Участники по дате вступления. */
+  members: Member[];
   id: string;
   name: string;
   currency: Currency;
@@ -76,6 +90,8 @@ export interface ExpenseInput {
   lastMonth: Month | null;
   remindDays: number[];
   amount: number;
+  /** Только при создании; дальше — PUT …/hidden. */
+  hiddenFrom?: string[];
 }
 
 export type ExpensePatch =

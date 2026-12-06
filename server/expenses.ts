@@ -4,6 +4,7 @@ import { LIMITS } from '../shared/limits';
 import { addMonths } from '../shared/months';
 import type { CalendarState, Expense, ExpenseInput, Month } from '../shared/types';
 import { bad, body, HttpError, UUID } from './http';
+import { checkHidden, copyHidden, setHidden, visibleExpense, canEditHidden } from './hidden';
 import { count } from './lists';
 import type { Sql } from './sql';
 import { loadState, requireMember, type Ctx } from './state';
@@ -35,9 +36,7 @@ async function insertExpense(sql: Sql, cal: string, id: string, input: ExpenseIn
 
 /** Трата этого календаря в виде, как её видит клиент; 404, если нет. */
 async function loadExpense(ctx: Ctx, cal: string, id: string, sql: Sql = ctx.sql): Promise<Expense> {
-  if (!UUID.test(id)) throw notFound();
-  const [own] = await sql.query('select 1 from expenses where id = $1 and calendar_id = $2', [id, cal]);
-  if (!own) throw notFound();
+  await visibleExpense(sql, ctx.userId, cal, id);
   const state = await loadState(sql, ctx.userId, cal);
   return state.expenses.find((e) => e.id === id)!;
 }
@@ -56,7 +55,9 @@ export async function createExpense(ctx: Ctx, cal: string, req: Request): Promis
     }
     if ((await count({ ...ctx, sql: tx }, 'expenses', cal)) >= LIMITS.expenses) throw new HttpError(409, `Не больше ${LIMITS.expenses} трат`);
     await checkRefs(tx, cal, input);
+    const hiddenFrom = b.hiddenFrom === undefined ? [] : await checkHidden(tx, cal, ctx.userId, b.hiddenFrom);
     await insertExpense(tx, cal, id, input, ctx.userId);
+    await setHidden(tx, id, hiddenFrom);
   });
   return loadState(ctx.sql, ctx.userId, cal);
 }
@@ -93,6 +94,7 @@ export async function patchExpense(ctx: Ctx, cal: string, id: string, req: Reque
         const tail = { ...input, firstMonth: input.firstMonth > at ? input.firstMonth : at };
         if (tail.lastMonth !== null && tail.lastMonth < tail.firstMonth) throw bad('Последний месяц раньше первого');
         await insertExpense(tx, cal, newId, tail, ctx.userId);
+        await copyHidden(tx, id, newId);
         await tx.query('update expense_months set expense_id = $2 where expense_id = $1 and month >= $3', [id, newId, at]);
         await tx.query('update expenses set last_month = $2 where id = $1', [id, addMonths(at, -1)]);
         await tx.query('delete from expense_amounts where expense_id = $1 and from_month > $2', [id, addMonths(at, -1)]);
@@ -170,7 +172,8 @@ export async function setPaid(ctx: Ctx, cal: string, id: string, rawMonth: strin
     const mark = e.months.find((m) => m.month === at);
 
     if (paid) {
-      const canTake = fromSavings && e.every !== 1 && calRow.hint_enabled && calRow.savings !== null;
+      // Списание из общей суммы выдало бы скрытую запись (описание, 5.6).
+      const canTake = fromSavings && e.every !== 1 && calRow.hint_enabled && calRow.savings !== null && e.hiddenFrom.length === 0;
       const take = canTake ? Math.min(occ.amount, calRow.savings!) : 0;
       await tx.query(
         `insert into expense_months (expense_id, month, paid_at, paid_by, from_savings) values ($1, $2, to_timestamp($3), $4, $5)
@@ -183,6 +186,19 @@ export async function setPaid(ctx: Ctx, cal: string, id: string, rawMonth: strin
       await tx.query('update expense_months set paid_at = null, paid_by = null, from_savings = 0 where expense_id = $1 and month = $2', [id, at]);
       if (back > 0) await tx.query('update calendars set savings = least(coalesce(savings, 0) + $2, 1000000000) where id = $1', [cal, back]);
     }
+  });
+  return loadState(ctx.sql, ctx.userId, cal);
+}
+
+/** Список «скрыть от» (описание, 5.7). */
+export async function putHidden(ctx: Ctx, cal: string, id: string, req: Request): Promise<CalendarState> {
+  await requireMember(ctx.sql, ctx.userId, cal);
+  const b = await body(req);
+  await ctx.sql.tx(async (tx) => {
+    await visibleExpense(tx, ctx.userId, cal, id);
+    if (!(await canEditHidden(tx, ctx.userId, cal, id))) throw new HttpError(403, 'Скрытие меняет только автор записи');
+    const [row] = await tx.query<{ created_by: string | null }>('select created_by from expenses where id = $1', [id]);
+    await setHidden(tx, id, await checkHidden(tx, cal, row.created_by, b.userIds));
   });
   return loadState(ctx.sql, ctx.userId, cal);
 }
