@@ -1,5 +1,6 @@
-import { go, useRoute } from './lib/router';
+import { back, go, useRoute } from './lib/router';
 import { TabBar } from './components/TabBar';
+import { ExpenseForm } from './screens/ExpenseForm';
 import { Home } from './screens/Home';
 import { useCalendar } from './state/useCalendar';
 
@@ -25,7 +26,8 @@ export function App() {
 
   const state = cal.state;
   let screen;
-  if (route.expense) screen = <main className="status dim">Форма траты появится в следующей задаче.</main>;
+  if (route.expense)
+    screen = <ExpenseForm key={route.expense === 'new' ? 'new' : `${route.expense.id}:${route.expense.month}`} cal={{ ...cal, state }} target={route.expense} onDone={back} />;
   else if (route.tab === 'home')
     screen = (
       <Home
