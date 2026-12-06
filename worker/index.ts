@@ -3,6 +3,7 @@ import type { ExecutionContext, Fetcher } from '@cloudflare/workers-types';
 import { telegramSender } from '../server/bot';
 import { telegramBotApi } from '../server/botApi';
 import { makeHandler } from '../server/handler';
+import { runExpiryWarnings } from '../server/expiry';
 import { runReminders } from '../server/reminders';
 import { withPg } from '../server/sql.pg';
 
@@ -35,13 +36,17 @@ export default {
 
   /** Рассылка напоминаний: расписание в wrangler.jsonc (каждые 10 минут). В журнал — только счётчики. */
   async scheduled(_event: unknown, env: Env, ctx: ExecutionContext): Promise<void> {
+    const deps = {
+      withSql: <T>(fn: (sql: Parameters<Parameters<typeof withPg>[1]>[0]) => Promise<T>) => withPg(env.DATABASE_URL, fn),
+      send: telegramSender(env.BOT_TOKEN),
+      botUsername: env.BOT_USERNAME,
+      now: Math.floor(Date.now() / 1000),
+    };
     ctx.waitUntil(
-      runReminders({
-        withSql: (fn) => withPg(env.DATABASE_URL, fn),
-        send: telegramSender(env.BOT_TOKEN),
-        botUsername: env.BOT_USERNAME,
-        now: Math.floor(Date.now() / 1000),
-      }).then((r) => console.log('reminders', JSON.stringify(r))),
+      runReminders(deps)
+        .then((r) => console.log('reminders', JSON.stringify(r)))
+        .then(() => runExpiryWarnings(deps))
+        .then((r) => console.log('expiry', JSON.stringify(r))),
     );
   },
 };

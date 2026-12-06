@@ -14,11 +14,14 @@ const GEN = ['января', 'февраля', 'марта', 'апреля', 'м
 const plural = (n: number, one: string, few: string, many: string) =>
   n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many;
 
+/** «12 декабря» */
+export const dayLabel = (d: Day) => `${Number(d.slice(8, 10))} ${GEN[Number(d.slice(5, 7)) - 1]}`;
+
 function when(date: Day, today: Day): string {
   const n = dayDiff(today, date);
   if (n === 0) return 'сегодня';
   if (n === 1) return 'завтра';
-  return `${Number(date.slice(8, 10))} ${GEN[Number(date.slice(5, 7)) - 1]}, через ${n} ${plural(n, 'день', 'дня', 'дней')}`;
+  return `${dayLabel(date)}, через ${n} ${plural(n, 'день', 'дня', 'дней')}`;
 }
 
 export interface ReminderGroup {

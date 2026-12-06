@@ -5,6 +5,7 @@ import { createHmac } from 'node:crypto';
 import type { Plugin } from 'vite';
 import type { BotApi } from '../server/botApi';
 import { makeHandler } from '../server/handler';
+import { runExpiryWarnings } from '../server/expiry';
 import { runReminders } from '../server/reminders';
 import { pgliteSql } from '../server/sql.pglite';
 
@@ -51,12 +52,13 @@ export function devApi(): Plugin {
       server.middlewares.use(async (req, res, next) => {
         if (req.url === '/__dev/reminders' && req.method === 'POST') {
           // Рассылка «сейчас»: вместо Telegram текст печатается в консоль сервера разработки.
-          const result = await runReminders({
+          const run = {
             withSql,
-            send: async (chatId, text, url) => (console.log(`[reminders] → ${chatId} (${url})\n${text}`), 'ok'),
+            send: async (chatId: number, text: string, url: string) => (console.log(`[reminders] → ${chatId} (${url})\n${text}`), 'ok' as const),
             botUsername: 'dev_bot',
             now: Math.floor(Date.now() / 1000),
-          });
+          };
+          const result = { ...(await runReminders(run)), expiry: (await runExpiryWarnings(run)).sent };
           res.setHeader('content-type', 'application/json');
           return res.end(JSON.stringify(result));
         }

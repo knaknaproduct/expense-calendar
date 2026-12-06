@@ -1,6 +1,8 @@
 // Календари и состав участников (описание, 5.1, 5.7).
 import { LIMITS } from '../shared/limits';
 import type { CalendarState } from '../shared/types';
+import { cancelRenewal, renewingSubscription } from './billing';
+import type { BotApi } from './botApi';
 import { visibleTo } from './hidden';
 import { body, HttpError, str, UUID } from './http';
 import type { Sql } from './sql';
@@ -23,8 +25,10 @@ export async function postCalendar(ctx: Ctx, req: Request): Promise<{ id: string
   });
 }
 
-export async function deleteCalendar(ctx: Ctx, cal: string): Promise<void> {
+export async function deleteCalendar(ctx: Ctx, cal: string, bot: BotApi): Promise<void> {
   if ((await requireMember(ctx.sql, ctx.userId, cal)) !== 'owner') throw forbidden('Удалить календарь может только владелец');
+  // Чтобы со звёзд плательщика не списывали за удалённый календарь (описание, 5.13).
+  await cancelRenewal(ctx.sql, bot, cal, ctx.now);
   await ctx.sql.query('delete from calendars where id = $1', [cal]);
 }
 
@@ -43,9 +47,10 @@ export async function removeMember(sql: Sql, cal: string, userId: string): Promi
 }
 
 /** Убрать участника (владелец) или выйти самому (`me`). */
-export async function deleteMember(ctx: Ctx, cal: string, who: string): Promise<CalendarState | null> {
+export async function deleteMember(ctx: Ctx, cal: string, who: string, bot: BotApi): Promise<CalendarState | null> {
   const role = await requireMember(ctx.sql, ctx.userId, cal);
   const self = who === 'me' || who === ctx.userId;
+  const removed = self ? ctx.userId : who.toLowerCase();
   await ctx.sql.tx(async (tx) => {
     await lock(tx, cal);
     if (self) {
@@ -61,6 +66,9 @@ export async function deleteMember(ctx: Ctx, cal: string, who: string): Promise<
     if (!m) throw new HttpError(404, 'Не найдено');
     await removeMember(tx, cal, who);
   });
+  // Ушёл плательщик — автопродление отменяется, оплаченный срок остаётся (описание, 5.13).
+  const sub = await renewingSubscription(ctx.sql, cal, ctx.now);
+  if (sub && sub.payerId === removed) await cancelRenewal(ctx.sql, bot, cal, ctx.now);
   return self ? null : loadState(ctx.sql, ctx.userId, cal, ctx.now);
 }
 

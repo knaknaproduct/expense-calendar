@@ -68,9 +68,9 @@ async function route(ctx: Ctx, req: Request, r: string[], deps: Deps): Promise<R
     if (r.length === 4 && req.method === 'DELETE') return (await revokeInvite(ctx, r[1], r[3]), new Response(null, { status: 204 }));
   }
   if (r[0] === 'calendars' && r.length === 1 && req.method === 'POST') return json(201, await postCalendar(ctx, req));
-  if (r[0] === 'calendars' && r.length === 2 && req.method === 'DELETE') return (await deleteCalendar(ctx, r[1]), new Response(null, { status: 204 }));
+  if (r[0] === 'calendars' && r.length === 2 && req.method === 'DELETE') return (await deleteCalendar(ctx, r[1], deps.bot), new Response(null, { status: 204 }));
   if (r[0] === 'calendars' && r.length === 4 && r[2] === 'members' && req.method === 'DELETE') {
-    const s = await deleteMember(ctx, r[1], r[3]);
+    const s = await deleteMember(ctx, r[1], r[3], deps.bot);
     return s ? json(200, s) : new Response(null, { status: 204 });
   }
   if (r[0] === 'calendars' && r.length === 3 && r[2] === 'owner' && req.method === 'PUT') return json(200, await putOwner(ctx, r[1], req));
