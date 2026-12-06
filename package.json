@@ -8,7 +8,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "deploy": "npm run build && wrangler deploy",
-    "set-webhook": "node scripts/set-webhook.mjs"
+    "set-webhook": "node scripts/set-webhook.mjs",
+    "migrate": "node scripts/migrate.mjs"
   },
   "dependencies": {
     "pg": "^8.16.0",
