@@ -146,3 +146,5 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 .tick-gap { width: 24px; flex: none; }
 .cal-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sheet .list { margin-top: 0; background: var(--ground); }
+.join h1 { font-size: 20px; }
+.join .btn { width: 100%; max-width: 360px; }

@@ -4,6 +4,7 @@
 
 interface WebApp {
   initData: string;
+  initDataUnsafe?: { start_param?: string };
   ready(): void;
   expand(): void;
   HapticFeedback?: { impactOccurred(style: 'light' | 'medium'): void };
@@ -29,6 +30,14 @@ export const tg = {
   /** Открыто внутри Telegram. */
   get inTelegram(): boolean {
     return Boolean(webApp()?.initData);
+  },
+  /** Параметр запуска `startapp` (например, inv_<код>); вне Telegram — из адреса. */
+  get startParam(): string {
+    return webApp()?.initDataUnsafe?.start_param || new URLSearchParams(location.search).get('tgWebAppStartParam') || '';
+  },
+  /** Окно Telegram «Поделиться» со ссылкой и текстом. */
+  share(url: string, text: string) {
+    tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`);
   },
   get initData(): string {
     // DEV — константа Vite: в production-сборке ветка вырезается вместе с тестовой подписью.

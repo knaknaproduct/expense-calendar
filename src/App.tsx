@@ -3,6 +3,8 @@ import { back, go, useRoute } from './lib/router';
 import { CalendarSwitcher } from './components/CalendarSwitcher';
 import { Toast } from './components/Toast';
 import { NoCalendar } from './screens/NoCalendar';
+import { Join } from './screens/Join';
+import { tg } from './lib/telegram';
 import { TabBar } from './components/TabBar';
 import { ExpenseForm } from './screens/ExpenseForm';
 import { Home } from './screens/Home';
@@ -14,9 +16,12 @@ export function App() {
   const cal = useCalendar();
   const route = useRoute();
   const [switcher, setSwitcher] = useState(false);
+  // Приглашение показываем один раз за запуск.
+  const [invite, setInvite] = useState(() => (tg.startParam.startsWith('inv_') ? tg.startParam.slice(4) : null));
   const clearNotice = cal.clearNotice;
   const notice = cal.notice && <Toast text={cal.notice} onDone={clearNotice} />;
 
+  if (invite) return <Join code={invite} cal={cal} onDone={() => setInvite(null)} />;
   if (!cal.state && cal.listed && !cal.error && cal.calendars.length === 0)
     return (
       <>
