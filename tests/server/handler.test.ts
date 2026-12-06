@@ -9,7 +9,7 @@ let deps: Deps;
 
 beforeAll(async () => {
   db = await pgliteSql();
-  deps = { withSql: (fn) => fn(db), botToken: '1:test', now: () => NOW };
+  deps = { withSql: (fn) => fn(db), botToken: '1:test', botUsername: 'test_bot', now: () => NOW };
 }, 60_000);
 afterAll(() => db.close());
 

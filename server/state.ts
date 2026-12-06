@@ -25,7 +25,7 @@ export async function createCalendar(sql: Sql, userId: string, name: string): Pr
  * Одновременные первые запросы: вставка входа проигравшего ждёт победителя и ничего не вставляет,
  * его транзакция откатывается, и он читает номер победителя.
  */
-export async function ensureUser(sql: Sql, tg: { id: number; first_name: string }): Promise<string> {
+export async function ensureUser(sql: Sql, tg: { id: number; first_name: string; startParam?: string }): Promise<string> {
   const externalId = String(tg.id);
   const name = [...tg.first_name.trim()].slice(0, 60).join('');
   const find = async () => {
@@ -50,7 +50,8 @@ export async function ensureUser(sql: Sql, tg: { id: number; first_name: string 
         [externalId, user.id],
       );
       if (won.length === 0) throw LOST;
-      await createCalendar(tx, user.id, 'Мой календарь');
+      // По приглашению свой календарь не создаём (описание, 5.1): человек вступит в общий или создаст сам.
+      if (!tg.startParam?.startsWith('inv_')) await createCalendar(tx, user.id, 'Мой календарь');
       return user.id;
     });
   } catch (e) {

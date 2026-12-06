@@ -25,6 +25,7 @@ export function devApi(): Plugin {
   const handle = makeHandler({
     withSql: async (fn) => fn(await (db ??= pgliteSql())),
     botToken: DEV_TOKEN,
+    botUsername: 'dev_bot',
     now: () => Math.floor(Date.now() / 1000),
   });
   return {

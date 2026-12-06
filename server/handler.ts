@@ -2,6 +2,7 @@ import { verifyInitData } from './auth';
 import { HttpError, json, routeOf } from './http';
 import type { Sql } from './sql';
 import { createExpense, deleteExpense, patchExpense, putHidden, setPaid } from './expenses';
+import { acceptInvite, createInvite, listInvites, previewInvite, revokeInvite } from './invites';
 import { deleteCalendar, deleteMember, postCalendar, putOwner } from './members';
 import { categoriesRoute, patchCalendar, peopleRoute, putSavings } from './lists';
 import { ensureUser, listCalendars, loadState, type Ctx } from './state';
@@ -10,6 +11,8 @@ export type Deps = {
   /** Даёт доступ к базе на время одного запроса. */
   withSql: <T>(fn: (sql: Sql) => Promise<T>) => Promise<T>;
   botToken: string;
+  /** Имя бота без @, для ссылок t.me. */
+  botUsername: string;
   /** Текущее время, секунды. */
   now: () => number;
 };
@@ -24,11 +27,18 @@ async function health(deps: Deps): Promise<Response> {
   }
 }
 
-async function route(ctx: Ctx, req: Request, r: string[]): Promise<Response> {
+async function route(ctx: Ctx, req: Request, r: string[], deps: Deps): Promise<Response> {
   const { sql, userId } = ctx;
   if (req.method === 'GET' && r.length === 1 && r[0] === 'me') {
     const [user] = await sql.query<{ name: string }>('select name from users where id = $1', [userId]);
     return json(200, { name: user.name, calendars: await listCalendars(sql, userId) });
+  }
+  if (r[0] === 'invites' && r.length === 2 && req.method === 'GET') return json(200, await previewInvite(ctx, r[1]));
+  if (r[0] === 'invites' && r.length === 3 && r[2] === 'accept' && req.method === 'POST') return json(200, await acceptInvite(ctx, r[1]));
+  if (r[0] === 'calendars' && r[2] === 'invites') {
+    if (r.length === 3 && req.method === 'POST') return json(201, await createInvite(ctx, r[1], req, deps.botUsername));
+    if (r.length === 3 && req.method === 'GET') return json(200, await listInvites(ctx, r[1]));
+    if (r.length === 4 && req.method === 'DELETE') return (await revokeInvite(ctx, r[1], r[3]), new Response(null, { status: 204 }));
   }
   if (r[0] === 'calendars' && r.length === 1 && req.method === 'POST') return json(201, await postCalendar(ctx, req));
   if (r[0] === 'calendars' && r.length === 2 && req.method === 'DELETE') return (await deleteCalendar(ctx, r[1]), new Response(null, { status: 204 }));
@@ -66,7 +76,7 @@ export function makeHandler(deps: Deps): (req: Request) => Promise<Response> {
       if (!tg) throw new HttpError(401, 'Нет авторизации');
       return await deps.withSql(async (sql) => {
         const ctx: Ctx = { sql, userId: await ensureUser(sql, tg), now: deps.now() };
-        return route(ctx, req, routeOf(req));
+        return route(ctx, req, routeOf(req), deps);
       });
     } catch (e) {
       if (e instanceof HttpError) return json(e.status, { error: e.message });

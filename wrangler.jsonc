@@ -3,6 +3,8 @@
   "main": "worker/index.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
+  // Имя бота без @: из него строятся ссылки-приглашения t.me/<бот>?startapp=inv_…
+  "vars": { "BOT_USERNAME": "CHANGE_ME_bot" },
   "assets": {
     "directory": "dist",
     "binding": "ASSETS",
