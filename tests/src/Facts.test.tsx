@@ -144,3 +144,27 @@ test('месяц без плана, но с записями — не «трат
   fireEvent.click(screen.getByRole('button', { name: /^Декабрь 2026/ }));
   expect(screen.queryByText('В этом месяце трат нет')).not.toBeInTheDocument();
 });
+
+test('выгрузка в CSV: запрос и сообщение', async () => {
+  const { mutations } = renderApp(paidState({ facts: [fact()] }), { routes: { 'POST /api/calendars/cal/export': { sent: true } } });
+  fireEvent.click(await screen.findByRole('button', { name: /Записи за декабрь/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Выгрузить в CSV' }));
+  expect(await screen.findByText('Файл отправлен в чат с ботом')).toBeInTheDocument();
+  expect(mutations()).toEqual([{ method: 'POST', path: '/api/calendars/cal/export', body: undefined }]);
+});
+
+test('выгрузка: ошибка сервера показывается', async () => {
+  renderApp(paidState({ facts: [fact()] }), {
+    routes: { 'POST /api/calendars/cal/export': { __status: 409, error: 'Разрешите боту писать вам: Настройки → Напоминания' } },
+  });
+  fireEvent.click(await screen.findByRole('button', { name: /Записи за декабрь/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Выгрузить в CSV' }));
+  expect(await screen.findByText('Разрешите боту писать вам: Настройки → Напоминания')).toBeInTheDocument();
+});
+
+test('после конца срока выгрузки нет', async () => {
+  renderApp({ ...demoState(), facts: [fact()] });
+  fireEvent.click(await screen.findByRole('button', { name: /Записи за декабрь/ }));
+  await screen.findByRole('heading', { name: 'Записи за декабрь' });
+  expect(screen.queryByRole('button', { name: 'Выгрузить в CSV' })).not.toBeInTheDocument();
+});

@@ -5,6 +5,7 @@ import { handleUpdate } from './webhook';
 import { HttpError, json, routeOf } from './http';
 import type { Sql } from './sql';
 import { createExpense, deleteExpense, patchExpense, putHidden, setPaid } from './expenses';
+import { postExport } from './export';
 import { createFact, deleteFact, patchFact } from './facts';
 import { acceptInvite, createInvite, listInvites, previewInvite, revokeInvite } from './invites';
 import { deleteCalendar, deleteMember, postCalendar, putOwner } from './members';
@@ -88,6 +89,7 @@ async function route(ctx: Ctx, req: Request, r: string[], deps: Deps): Promise<R
     if (r.length === 3 && part === 'savings' && m_ === 'PUT') return json(200, await putSavings(ctx, cal, req));
     if (part === 'categories' && r.length <= 4) return json(200, await categoriesRoute(ctx, cal, req, id));
     if (part === 'people' && r.length <= 4) return json(200, await peopleRoute(ctx, cal, req, id));
+    if (r.length === 3 && part === 'export' && m_ === 'POST') return json(200, await postExport(ctx, cal, deps.bot));
     if (part === 'facts') {
       if (r.length === 3 && m_ === 'POST') return json(200, await createFact(ctx, cal, req));
       if (r.length === 4 && m_ === 'PATCH') return json(200, await patchFact(ctx, cal, id, req));

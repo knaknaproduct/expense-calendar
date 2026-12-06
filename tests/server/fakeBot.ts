@@ -5,7 +5,7 @@ export type BotCall = { method: string; args: unknown[] };
 
 export function fakeBot() {
   const calls: BotCall[] = [];
-  const state = { failCancel: false };
+  const state = { failCancel: false, blockDocument: false };
   const log = (method: string, ...args: unknown[]) => calls.push({ method, args });
   const api: BotApi = {
     async createInvoiceLink(p) {
@@ -21,6 +21,10 @@ export function fakeBot() {
     },
     async refund(userTg, chargeId) {
       log('refund', userTg, chargeId);
+    },
+    async sendDocument(chatId, fileName, content, caption) {
+      log('sendDocument', chatId, fileName, content, caption);
+      return state.blockDocument ? 'blocked' : 'ok';
     },
     async sendMessage(chatId, text, buttonUrl) {
       log('sendMessage', chatId, text, buttonUrl);

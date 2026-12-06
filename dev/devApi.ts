@@ -19,6 +19,7 @@ const devBot: BotApi = {
   cancelSubscription: async (u, c) => void console.log('[bot] отмена автопродления', u, c),
   refund: async (u, c) => void console.log('[bot] возврат', u, c),
   sendMessage: async (chatId, text) => (console.log(`[bot] → ${chatId}\n${text}`), 'ok'),
+  sendDocument: async (chatId, fileName, content) => (console.log(`[bot] файл → ${chatId}: ${fileName}, ${content.length} символов`), 'ok'),
 };
 
 function devInitData(): string {

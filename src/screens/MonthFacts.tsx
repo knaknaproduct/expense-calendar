@@ -1,5 +1,7 @@
 // «Записи за декабрь»: записанные траты месяца по дням.
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { Toast } from '../components/Toast';
+import { api } from '../lib/api';
 import { factsByDay } from '../../shared/facts';
 import type { CalendarState, Fact, Month } from '../../shared/types';
 import { canRecord, FactSheet } from '../components/FactSheet';
@@ -10,6 +12,15 @@ import { BackLink } from './Paid';
 export function MonthFacts({ cal, month }: { cal: CalendarApi & { state: CalendarState }; month: Month }) {
   const s = cal.state;
   const [open, setOpen] = useState<Fact | 'new' | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const clearToast = useCallback(() => setToast(null), []);
+  const [busy, setBusy] = useState(false);
+  const exportCsv = () => {
+    setBusy(true);
+    api(`/api/calendars/${s.id}/export`, { method: 'POST' })
+      .then(() => setToast('Файл отправлен в чат с ботом'), (e: Error) => setToast(e.message || 'Не удалось выгрузить'))
+      .finally(() => setBusy(false));
+  };
   const days = factsByDay(s, month);
   const catName = (id: string) => s.categories.find((c) => c.id === id)?.name ?? 'Без категории';
 
@@ -44,6 +55,12 @@ export function MonthFacts({ cal, month }: { cal: CalendarApi & { state: Calenda
           </div>
         </section>
       ))}
+      {canRecord(s) && s.facts.length > 0 && (
+        <button className="btn ghost" disabled={busy} onClick={exportCsv}>
+          Выгрузить в CSV
+        </button>
+      )}
+      {toast && <Toast text={toast} onDone={clearToast} />}
       {open && <FactSheet cal={cal} fact={open === 'new' ? null : open} onClose={() => setOpen(null)} />}
     </main>
   );

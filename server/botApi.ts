@@ -16,6 +16,8 @@ export interface BotApi {
   cancelSubscription(userTg: string, chargeId: string): Promise<void>;
   refund(userTg: string, chargeId: string): Promise<void>;
   sendMessage(chatId: number, text: string, buttonUrl?: string): Promise<'ok' | 'blocked'>;
+  /** Файл в личный чат; 'blocked' — человек заблокировал бота. */
+  sendDocument(chatId: number, fileName: string, content: string, caption: string): Promise<'ok' | 'blocked'>;
 }
 
 export function telegramBotApi(token: string): BotApi {
@@ -49,6 +51,17 @@ export function telegramBotApi(token: string): BotApi {
     },
     refund: async (userTg, chargeId) => {
       await call('refundStarPayment', { user_id: Number(userTg), telegram_payment_charge_id: chargeId });
+    },
+    sendDocument: async (chatId, fileName, content, caption) => {
+      const form = new FormData();
+      form.set('chat_id', String(chatId));
+      form.set('caption', caption);
+      form.set('document', new Blob([content], { type: 'text/csv' }), fileName);
+      const res = await fetch(`https://api.telegram.org/bot${token}/sendDocument`, { method: 'POST', body: form });
+      if (res.status === 403) return 'blocked';
+      const j = (await res.json().catch(() => null)) as { ok?: boolean; description?: string } | null;
+      if (!res.ok || !j?.ok) throw new Error(`Telegram sendDocument ${res.status}: ${j?.description ?? ''}`);
+      return 'ok';
     },
     sendMessage: async (chatId, text, buttonUrl) => {
       if (buttonUrl) return send(chatId, text, buttonUrl);

@@ -15,7 +15,7 @@ const notFound = () => new HttpError(404, 'Не найдено');
 type FactInput = { categoryId: string; date: string; amount: number; comment: string };
 
 /** Сегодня по поясу человека (UTC, если пояс неизвестен). */
-async function today(sql: Sql, ctx: Ctx): Promise<string> {
+export async function today(sql: Sql, ctx: Ctx): Promise<string> {
   const [u] = await sql.query<{ timezone: string | null }>('select timezone from users where id = $1', [ctx.userId]);
   const at = new Date(ctx.now * 1000);
   return localClock(u?.timezone ?? 'UTC', at)?.day ?? at.toISOString().slice(0, 10);
