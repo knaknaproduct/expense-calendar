@@ -78,7 +78,7 @@ create table expenses (
   check (kind <> 'income' or person_id is null),
   check (kind <> 'one_off' or every is null),
   check (kind <> 'payment' or every is not null),
-  check (kind <> 'gift' or (day is not null and every is not null))
+  check (kind <> 'gift' or day is not null)
 );
 create index expenses_calendar_idx on expenses (calendar_id);
 create index expenses_category_idx on expenses (category_id);

@@ -1,6 +1,8 @@
 import { verifyInitData } from './auth';
 import { HttpError, json, routeOf } from './http';
 import type { Sql } from './sql';
+import { createExpense, deleteExpense, patchExpense, setPaid } from './expenses';
+import { categoriesRoute, patchCalendar, peopleRoute, putSavings } from './lists';
 import { ensureUser, listCalendars, loadState, type Ctx } from './state';
 
 export type Deps = {
@@ -27,7 +29,21 @@ async function route(ctx: Ctx, req: Request, r: string[]): Promise<Response> {
     const [user] = await sql.query<{ name: string }>('select name from users where id = $1', [userId]);
     return json(200, { name: user.name, calendars: await listCalendars(sql, userId) });
   }
-  if (r[0] === 'calendars' && r.length === 2 && req.method === 'GET') return json(200, await loadState(sql, userId, r[1]));
+  if (r[0] === 'calendars' && r.length >= 2) {
+    const [, cal, part, id, sub, m, last] = r;
+    const m_ = req.method;
+    if (r.length === 2 && m_ === 'GET') return json(200, await loadState(sql, userId, cal));
+    if (r.length === 2 && m_ === 'PATCH') return json(200, await patchCalendar(ctx, cal, req));
+    if (r.length === 3 && part === 'savings' && m_ === 'PUT') return json(200, await putSavings(ctx, cal, req));
+    if (part === 'categories' && r.length <= 4) return json(200, await categoriesRoute(ctx, cal, req, id));
+    if (part === 'people' && r.length <= 4) return json(200, await peopleRoute(ctx, cal, req, id));
+    if (part === 'expenses') {
+      if (r.length === 3 && m_ === 'POST') return json(200, await createExpense(ctx, cal, req));
+      if (r.length === 4 && m_ === 'PATCH') return json(200, await patchExpense(ctx, cal, id, req));
+      if (r.length === 4 && m_ === 'DELETE') return json(200, await deleteExpense(ctx, cal, id, req));
+      if (r.length === 7 && sub === 'months' && last === 'paid' && m_ === 'PUT') return json(200, await setPaid(ctx, cal, id, m, req));
+    }
+  }
   throw new HttpError(404, 'Не найдено');
 }
 

@@ -63,3 +63,21 @@ export interface CalendarState {
   people: Person[];
   expenses: Expense[];
 }
+
+/** Поля траты при создании и при изменении «этот и следующие». */
+export interface ExpenseInput {
+  kind: Kind;
+  categoryId: string | null;
+  personId: string | null;
+  title: string;
+  firstMonth: Month;
+  day: number | null;
+  every: Every;
+  lastMonth: Month | null;
+  remindDays: number[];
+  amount: number;
+}
+
+export type ExpensePatch =
+  | { scope: 'month'; month: Month; version: number; amount: number }
+  | ({ scope: 'following'; month: Month; version: number } & ExpenseInput);
