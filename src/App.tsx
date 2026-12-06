@@ -1,4 +1,8 @@
+import { useState } from 'react';
 import { back, go, useRoute } from './lib/router';
+import { CalendarSwitcher } from './components/CalendarSwitcher';
+import { Toast } from './components/Toast';
+import { NoCalendar } from './screens/NoCalendar';
 import { TabBar } from './components/TabBar';
 import { ExpenseForm } from './screens/ExpenseForm';
 import { Home } from './screens/Home';
@@ -9,7 +13,17 @@ import { useCalendar } from './state/useCalendar';
 export function App() {
   const cal = useCalendar();
   const route = useRoute();
+  const [switcher, setSwitcher] = useState(false);
+  const clearNotice = cal.clearNotice;
+  const notice = cal.notice && <Toast text={cal.notice} onDone={clearNotice} />;
 
+  if (!cal.state && cal.listed && !cal.error && cal.calendars.length === 0)
+    return (
+      <>
+        <NoCalendar cal={cal} />
+        {notice}
+      </>
+    );
   if (!cal.state)
     return (
       <main className="status">
@@ -51,8 +65,12 @@ export function App() {
   return (
     <div className="screen">
       <header className="top">
-        <b>{state.name}</b>
+        <button className="cal-name" aria-label={`Календарь: ${state.name}`} onClick={() => setSwitcher(true)}>
+          <b>{state.name}</b> <span aria-hidden="true">▾</span>
+        </button>
       </header>
+      {switcher && <CalendarSwitcher cal={cal} onClose={() => setSwitcher(false)} />}
+      {notice}
       {screen}
       {!route.expense && (
         <>

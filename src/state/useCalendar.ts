@@ -1,37 +1,85 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { monthOf } from '../../shared/months';
-import type { CalendarState, Month } from '../../shared/types';
-import { api } from '../lib/api';
+import type { CalendarState, Month, Role } from '../../shared/types';
+import { api, ApiError } from '../lib/api';
+
+export type Listed = { id: string; name: string; role: Role };
 
 export interface CalendarApi {
   state: CalendarState | null;
   error: string | null;
+  /** Список загружен (может быть пустым). */
+  listed: boolean;
+  calendars: Listed[];
+  /** Сообщение после вынужденного переключения. */
+  notice: string | null;
+  clearNotice(): void;
   /** Текущий месяц по часам устройства; пересчитывается при возврате в приложение. */
   current: Month;
   reload(): Promise<void>;
+  switchTo(id: string): Promise<void>;
+  createCalendar(name: string): Promise<void>;
   /** Запрос к /api/calendars/:id + path; ответ заменяет состояние, ошибка уходит дальше. */
   mutate(method: string, path: string, body?: unknown): Promise<CalendarState>;
 }
 
+const KEY = 'ec.calendar';
+const GONE = 'Этот календарь вам больше недоступен';
+const stored = () => {
+  try {
+    return localStorage.getItem(KEY);
+  } catch {
+    return null;
+  }
+};
+const remember = (id: string | null) => {
+  try {
+    if (id) localStorage.setItem(KEY, id);
+    else localStorage.removeItem(KEY);
+  } catch {
+    /* хранилище недоступно: выбор просто не запомнится */
+  }
+};
+
 export function useCalendar(): CalendarApi {
   const [state, setState] = useState<CalendarState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [calendars, setCalendars] = useState<Listed[]>([]);
+  const [listed, setListed] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [current, setCurrent] = useState<Month>(() => monthOf(new Date()));
   const calId = useRef<string | null>(null);
 
-  const reload = useCallback(async () => {
+  /** Загрузить список и календарь `want` (или запомненный, или первый). */
+  const load = useCallback(async (want: string | null) => {
     setError(null);
     try {
-      if (!calId.current) {
-        const me = await api<{ calendars: { id: string }[] }>('/api/me');
-        calId.current = me.calendars[0]?.id ?? null;
-        if (!calId.current) throw new Error('Календарь не найден');
+      const me = await api<{ calendars: Listed[] }>('/api/me');
+      let list = me.calendars;
+      let id = list.find((c) => c.id === want)?.id ?? list[0]?.id ?? null;
+      for (;;) {
+        setCalendars(list);
+        setListed(true);
+        calId.current = id;
+        remember(id);
+        if (!id) return setState(null);
+        try {
+          setState(await api<CalendarState>(`/api/calendars/${id}`));
+          return;
+        } catch (e) {
+          if (!(e instanceof ApiError && e.status === 404)) throw e;
+          // Убрали из календаря: открываем другой (описание, 6.7).
+          setNotice(GONE);
+          list = list.filter((c) => c.id !== id);
+          id = list[0]?.id ?? null;
+        }
       }
-      setState(await api<CalendarState>(`/api/calendars/${calId.current}`));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Не удалось загрузить');
     }
   }, []);
+
+  const reload = useCallback(() => load(calId.current ?? stored()), [load]);
 
   useEffect(() => {
     void reload();
@@ -44,6 +92,22 @@ export function useCalendar(): CalendarApi {
     return () => document.removeEventListener('visibilitychange', onShow);
   }, [reload]);
 
+  const switchTo = useCallback(
+    async (id: string) => {
+      setState(null);
+      await load(id);
+    },
+    [load],
+  );
+
+  const createCalendar = useCallback(
+    async (name: string) => {
+      const { id } = await api<{ id: string }>('/api/calendars', { method: 'POST', body: JSON.stringify({ name }) });
+      await switchTo(id);
+    },
+    [switchTo],
+  );
+
   const mutate = useCallback(async (method: string, path: string, body?: unknown) => {
     const next = await api<CalendarState>(`/api/calendars/${calId.current}${path}`, {
       method,
@@ -53,5 +117,6 @@ export function useCalendar(): CalendarApi {
     return next;
   }, []);
 
-  return { state, error, current, reload, mutate };
+  const clearNotice = useCallback(() => setNotice(null), []);
+  return { state, error, listed, calendars, notice, clearNotice, current, reload, switchTo, createCalendar, mutate };
 }

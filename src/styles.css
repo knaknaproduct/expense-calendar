@@ -144,3 +144,5 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 .btn:disabled { opacity: 0.5; cursor: default; }
 .income-dot { background: transparent; border: 2px solid var(--paid); }
 .tick-gap { width: 24px; flex: none; }
+.cal-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet .list { margin-top: 0; background: var(--ground); }
