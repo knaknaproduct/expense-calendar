@@ -1,0 +1,133 @@
+// Пользователь, участие в календаре и чтение календаря целиком.
+import { DEFAULT_CATEGORIES } from '../shared/limits';
+import type { CalendarState, Currency, Every, Expense, Kind, Role } from '../shared/types';
+import { HttpError, UUID } from './http';
+import type { Sql } from './sql';
+
+/** Контекст запроса после входа. */
+export type Ctx = { sql: Sql; userId: string; now: number };
+
+const notFound = () => new HttpError(404, 'Не найдено');
+
+/** Создаёт календарь с готовыми категориями; создатель — владелец. */
+export async function createCalendar(sql: Sql, userId: string, name: string): Promise<string> {
+  const [cal] = await sql.query<{ id: string }>('insert into calendars (name) values ($1) returning id', [name]);
+  await sql.query("insert into members (calendar_id, user_id, role) values ($1, $2, 'owner')", [cal.id, userId]);
+  for (const [i, c] of DEFAULT_CATEGORIES.entries()) {
+    await sql.query('insert into categories (calendar_id, name, color, sort) values ($1, $2, $3, $4)', [cal.id, c.name, c.color, i]);
+  }
+  return cal.id;
+}
+
+/**
+ * Внутренний номер пользователя по входу через Telegram. При первом входе создаёт пользователя и календарь.
+ * Одновременные первые запросы: вставка входа проигравшего ждёт победителя и ничего не вставляет,
+ * его транзакция откатывается, и он читает номер победителя.
+ */
+export async function ensureUser(sql: Sql, tg: { id: number; first_name: string }): Promise<string> {
+  const externalId = String(tg.id);
+  const name = [...tg.first_name.trim()].slice(0, 60).join('');
+  const find = async () => {
+    const [row] = await sql.query<{ user_id: string }>(
+      "select user_id from user_logins where provider = 'telegram' and external_id = $1",
+      [externalId],
+    );
+    return row?.user_id;
+  };
+
+  const existing = await find();
+  if (existing) {
+    await sql.query('update users set name = $2 where id = $1 and name <> $2', [existing, name]);
+    return existing;
+  }
+  const LOST = Symbol('lost');
+  try {
+    return await sql.tx(async (tx) => {
+      const [user] = await tx.query<{ id: string }>('insert into users (name) values ($1) returning id', [name]);
+      const won = await tx.query(
+        "insert into user_logins (provider, external_id, user_id) values ('telegram', $1, $2) on conflict do nothing returning user_id",
+        [externalId, user.id],
+      );
+      if (won.length === 0) throw LOST;
+      await createCalendar(tx, user.id, 'Мой календарь');
+      return user.id;
+    });
+  } catch (e) {
+    if (e !== LOST) throw e;
+    const winner = await find();
+    if (!winner) throw new Error('ensureUser: вход не найден после конфликта');
+    return winner;
+  }
+}
+
+/** Роль пользователя в календаре; 404, если он не участник или номер некорректен. */
+export async function requireMember(sql: Sql, userId: string, calendarId: string): Promise<Role> {
+  if (!UUID.test(calendarId)) throw notFound();
+  const [row] = await sql.query<{ role: Role }>('select role from members where calendar_id = $1 and user_id = $2', [calendarId, userId]);
+  if (!row) throw notFound();
+  return row.role;
+}
+
+export async function listCalendars(sql: Sql, userId: string) {
+  return sql.query<{ id: string; name: string; role: Role }>(
+    'select c.id, c.name, m.role from members m join calendars c on c.id = m.calendar_id where m.user_id = $1 order by m.joined_at, c.id',
+    [userId],
+  );
+}
+
+const iso = (v: unknown): string | null => (v === null || v === undefined ? null : new Date(v as string).toISOString());
+
+/** Календарь целиком, как его видит пользователь. */
+export async function loadState(sql: Sql, userId: string, calendarId: string): Promise<CalendarState> {
+  const role = await requireMember(sql, userId, calendarId);
+  const [cal] = await sql.query<{ name: string; currency: Currency; hint_enabled: boolean; savings: number | null; savings_updated_at: unknown }>(
+    'select name, currency, hint_enabled, savings, savings_updated_at from calendars where id = $1',
+    [calendarId],
+  );
+  const categories = await sql.query<{ id: string; name: string; color: string; sort: number }>(
+    'select id, name, color, sort from categories where calendar_id = $1 order by sort, name, id',
+    [calendarId],
+  );
+  const people = await sql.query<{ id: string; name: string }>(
+    'select id, name from people where calendar_id = $1 order by created_at, id',
+    [calendarId],
+  );
+  const rows = await sql.query<{
+    id: string; kind: Kind; category_id: string | null; person_id: string | null; title: string; first_month: string;
+    day: number | null; every: Every; last_month: string | null; remind_days: number[]; version: number;
+  }>(
+    `select id, kind, category_id, person_id, title, first_month, day, every, last_month, remind_days, version
+       from expenses where calendar_id = $1 order by created_at, id`,
+    [calendarId],
+  );
+  const amounts = await sql.query<{ expense_id: string; from_month: string; amount: number }>(
+    `select a.expense_id, a.from_month, a.amount from expense_amounts a join expenses e on e.id = a.expense_id
+      where e.calendar_id = $1 order by a.from_month`,
+    [calendarId],
+  );
+  const months = await sql.query<{ expense_id: string; month: string; amount: number | null; skipped: boolean; paid_at: unknown; from_savings: number }>(
+    `select m.expense_id, m.month, m.amount, m.skipped, m.paid_at, m.from_savings from expense_months m
+       join expenses e on e.id = m.expense_id where e.calendar_id = $1 order by m.month`,
+    [calendarId],
+  );
+
+  const byExpense = new Map<string, Expense>();
+  const expenses = rows.map((r) => {
+    const e: Expense = {
+      id: r.id, kind: r.kind, categoryId: r.category_id, personId: r.person_id, title: r.title,
+      firstMonth: r.first_month, day: r.day, every: r.every, lastMonth: r.last_month,
+      remindDays: r.remind_days.map(Number), version: r.version, amounts: [], months: [],
+    };
+    byExpense.set(e.id, e);
+    return e;
+  });
+  for (const a of amounts) byExpense.get(a.expense_id)?.amounts.push({ fromMonth: a.from_month, amount: a.amount });
+  for (const m of months) {
+    byExpense.get(m.expense_id)?.months.push({ month: m.month, amount: m.amount, skipped: m.skipped, paid: m.paid_at !== null, fromSavings: m.from_savings });
+  }
+
+  return {
+    id: calendarId, name: cal.name, currency: cal.currency, role, hintEnabled: cal.hint_enabled,
+    savings: cal.savings, savingsUpdatedAt: iso(cal.savings_updated_at), categories, people, expenses,
+  };
+}
