@@ -21,7 +21,7 @@ export async function today(sql: Sql, ctx: Ctx): Promise<string> {
   return localClock(u?.timezone ?? 'UTC', at)?.day ?? at.toISOString().slice(0, 10);
 }
 
-async function input(ctx: Ctx, cal: string, b: Record<string, unknown>): Promise<FactInput> {
+export async function input(ctx: Ctx, cal: string, b: Record<string, unknown>): Promise<FactInput> {
   const categoryId = uuid(b.categoryId, 'Категория');
   const date = b.date;
   if (typeof date !== 'string' || !DATE.test(date) || new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date) throw bad('Дата: ожидается ГГГГ-ММ-ДД');
@@ -35,7 +35,7 @@ async function input(ctx: Ctx, cal: string, b: Record<string, unknown>): Promise
   return { categoryId, date, amount: amount(b.amount), comment };
 }
 
-async function requireFacts(ctx: Ctx, cal: string) {
+export async function requireFacts(ctx: Ctx, cal: string) {
   await requireMember(ctx.sql, ctx.userId, cal);
   if (!(await entitlements(ctx.sql, cal, ctx.now)).paid.includes('facts')) throw new HttpError(403, 'Доступно в платной версии');
 }
@@ -53,18 +53,7 @@ export async function createFact(ctx: Ctx, cal: string, req: Request): Promise<C
   const b = await body(req);
   const id = uuid(b.id, 'Номер записи');
   const f = await input(ctx, cal, b);
-  await ctx.sql.tx(async (tx) => {
-    await tx.query('select 1 from calendars where id = $1 for update', [cal]);
-    const [existing] = await tx.query<{ calendar_id: string }>('select calendar_id from facts where id = $1', [id]);
-    if (existing) {
-      if (existing.calendar_id !== cal) throw new HttpError(409, 'Номер записи уже занят');
-      return; // повтор того же запроса
-    }
-    await checkLimit(tx, cal, f.date, null);
-    await tx.query('insert into facts (id, calendar_id, category_id, date, amount, comment, created_by) values ($1, $2, $3, $4, $5, $6, $7)', [
-      id, cal, f.categoryId, f.date, f.amount, f.comment, ctx.userId,
-    ]);
-  });
+  await insertFact(ctx, cal, id, f);
   return loadState(ctx.sql, ctx.userId, cal, ctx.now);
 }
 
@@ -84,4 +73,20 @@ export async function deleteFact(ctx: Ctx, cal: string, id: string): Promise<Cal
   await requireMember(ctx.sql, ctx.userId, cal);
   if (!UUID.test(id) || !(await ctx.sql.query('delete from facts where id = $1 and calendar_id = $2 returning id', [id, cal])).length) throw notFound();
   return loadState(ctx.sql, ctx.userId, cal, ctx.now);
+}
+
+/** Вставка записи; повтор того же номера безопасен. */
+export async function insertFact(ctx: Ctx, cal: string, id: string, f: FactInput): Promise<void> {
+  await ctx.sql.tx(async (tx) => {
+    await tx.query('select 1 from calendars where id = $1 for update', [cal]);
+    const [existing] = await tx.query<{ calendar_id: string }>('select calendar_id from facts where id = $1', [id]);
+    if (existing) {
+      if (existing.calendar_id !== cal) throw new HttpError(409, 'Номер записи уже занят');
+      return; // повтор того же запроса
+    }
+    await checkLimit(tx, cal, f.date, null);
+    await tx.query('insert into facts (id, calendar_id, category_id, date, amount, comment, created_by) values ($1, $2, $3, $4, $5, $6, $7)', [
+      id, cal, f.categoryId, f.date, f.amount, f.comment, ctx.userId,
+    ]);
+  });
 }

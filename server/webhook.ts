@@ -4,6 +4,7 @@
 import { renewingSubscription } from './billing';
 import type { BotApi } from './botApi';
 import { isPlan, PLANS, type PlanId } from './plans';
+import { quickFact } from './quickfact';
 import type { Sql } from './sql';
 
 const PAYLOAD = /^v1\|([0-9a-f-]{36})\|(month|year)\|([0-9a-f-]{36})$/;
@@ -13,6 +14,7 @@ type TgUser = { id: number; first_name?: string };
 type Update = {
   pre_checkout_query?: { id: string; from: TgUser; currency: string; total_amount: number; invoice_payload: string };
   message?: {
+    message_id?: number;
     chat: { id: number; type: string };
     from?: TgUser;
     text?: string;
@@ -126,5 +128,6 @@ export async function handleUpdate(sql: Sql, deps: WebhookDeps, update: Update):
     if (deps.adminIds.includes(String(msg.from.id))) await refund(sql, deps, msg.chat.id, refundCmd[1]);
     return;
   }
-  if (/^\/start\b/.test(text)) await deps.bot.sendMessage(msg.chat.id, 'Календарь расходов открывается кнопкой ниже.', `https://t.me/${deps.botUsername}?startapp`);
+  if (/^\/start\b/.test(text)) return void (await deps.bot.sendMessage(msg.chat.id, 'Календарь расходов открывается кнопкой ниже.', `https://t.me/${deps.botUsername}?startapp`));
+  if (user && text && !text.startsWith('/') && msg.message_id !== undefined) await quickFact(sql, deps, user, msg.chat.id, msg.message_id, text);
 }
