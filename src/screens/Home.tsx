@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { monthSummary, type Occurrence } from '../../shared/calc';
 import { planVsFact } from '../../shared/facts';
+import { canRecord } from '../components/FactSheet';
 import { PAID_AHEAD_MONTHS, plural } from '../../shared/limits';
 import { addMonths } from '../../shared/months';
 import type { CalendarState, Month } from '../../shared/types';
@@ -20,7 +21,7 @@ const itemTitle = (s: CalendarState, o: Occurrence) => {
   return person ? `${person.name}, ${o.expense.title}` : o.expense.title;
 };
 
-export function Home(props: { cal: CalendarApi & { state: CalendarState }; onAdd(): void; onOpen(id: string, month: Month): void; onUpgrade(): void; onFacts(month: Month): void }) {
+export function Home(props: { cal: CalendarApi & { state: CalendarState }; onAdd(): void; onOpen(id: string, month: Month): void; onUpgrade(): void; onFacts(month: Month): void; onRecord(): void }) {
   const { cal, onAdd, onOpen } = props;
   const { state: s, current } = cal;
   const [selected, setSelected] = useState(current);
@@ -68,7 +69,15 @@ export function Home(props: { cal: CalendarApi & { state: CalendarState }; onAdd
   // «План и факт» — в платной версии или если в месяце уже есть записи (после конца срока они видны).
   const monthFacts = s.facts.filter((f) => f.date.startsWith(selected)).length;
   const showFacts = s.entitlements.paid.includes('facts') || monthFacts > 0;
-  const pvf = new Map(showFacts ? planVsFact(s, selected).map((r) => [r.categoryId, r]) : []);
+  const rows = showFacts ? planVsFact(s, selected) : [];
+  const pvf = new Map(rows.map((r) => [r.categoryId, r]));
+  // Категории, где есть только записи без плана.
+  const factOnly = rows
+    .filter((r) => !sum.categories.some((x) => x.category.id === r.categoryId))
+    .map((r) => ({ r, category: s.categories.find((x) => x.id === r.categoryId)! }))
+    .filter((x) => x.category);
+  const monthPlan = rows.reduce((a, r) => a + r.plan, 0);
+  const monthSpent = rows.reduce((a, r) => a + r.spent, 0);
   return (
     <main className="home">
       <div className="dim">{monthTitle(selected)}</div>
@@ -82,6 +91,10 @@ export function Home(props: { cal: CalendarApi & { state: CalendarState }; onAdd
           Доходы {money(sum.income, c)} · Обязательные {money(sum.total, c)} ·{' '}
           {sum.free >= 0 ? `Свободно ${money(sum.free, c)}` : <span className="warn">Не хватает {money(-sum.free, c)}</span>}
         </div>
+      )}
+
+      {rows.length > 0 && (
+        <PlanLine r={{ plan: monthPlan, spent: monthSpent, over: Math.max(0, monthSpent - monthPlan) }} c={c} testId="month-pvf" />
       )}
 
       <MonthBars months={months} current={current} selected={selected} currency={c} onSelect={setSelected} />
@@ -106,8 +119,13 @@ export function Home(props: { cal: CalendarApi & { state: CalendarState }; onAdd
           <button className="btn" onClick={onAdd}>
             Добавить трату
           </button>
+          {canRecord(s) && (
+            <button className="btn ghost" onClick={props.onRecord}>
+              Записать трату
+            </button>
+          )}
         </div>
-      ) : sum.categories.length === 0 && sum.incomes.length === 0 ? (
+      ) : sum.categories.length === 0 && sum.incomes.length === 0 && factOnly.length === 0 ? (
         <p className="dim nothing">В этом месяце трат нет</p>
       ) : (
         <div className="list">
@@ -135,6 +153,21 @@ export function Home(props: { cal: CalendarApi & { state: CalendarState }; onAdd
                     <span className="amt">{money(o.amount, c)}</span>
                   </div>
                 ))}
+            </details>
+          ))}
+          {factOnly.map(({ r, category }) => (
+            <details key={category.id} data-testid="category" open={open.has(category.id)}>
+              <summary
+                onClick={(e) => {
+                  e.preventDefault();
+                  flip(category.id);
+                }}
+              >
+                <span className="dot" style={{ background: category.color }} />
+                {category.name}
+                <span className="amt dim">{money(0, c)}</span>
+              </summary>
+              {open.has(category.id) && <PlanLine r={r} c={c} />}
             </details>
           ))}
           {sum.incomes.length > 0 && (
@@ -201,9 +234,9 @@ export function Home(props: { cal: CalendarApi & { state: CalendarState }; onAdd
   );
 }
 
-function PlanLine({ r, c }: { r: { plan: number; spent: number; over: number }; c: CalendarState['currency'] }) {
+function PlanLine({ r, c, testId = 'pvf' }: { r: { plan: number; spent: number; over: number }; c: CalendarState['currency']; testId?: string }) {
   return (
-    <div className="pvf dim" data-testid="pvf">
+    <div className={testId === 'pvf' ? 'pvf dim' : 'pvf month dim'} data-testid={testId}>
       План {money(r.plan, c)} · Потрачено {money(r.spent, c)}
       {r.over > 0 && (
         <>

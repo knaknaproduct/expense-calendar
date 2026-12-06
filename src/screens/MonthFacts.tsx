@@ -5,6 +5,7 @@ import type { CalendarState, Fact, Month } from '../../shared/types';
 import { canRecord, FactSheet } from '../components/FactSheet';
 import { dateText, money, monthName } from '../lib/format';
 import type { CalendarApi } from '../state/useCalendar';
+import { BackLink } from './Paid';
 
 export function MonthFacts({ cal, month }: { cal: CalendarApi & { state: CalendarState }; month: Month }) {
   const s = cal.state;
@@ -14,6 +15,7 @@ export function MonthFacts({ cal, month }: { cal: CalendarApi & { state: Calenda
 
   return (
     <main className="home">
+      <BackLink />
       <h1 className="screen-title">Записи за {monthName(month)}</h1>
       {canRecord(s) && (
         <button className="btn" onClick={() => setOpen('new')}>

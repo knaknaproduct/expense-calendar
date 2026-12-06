@@ -177,3 +177,5 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 .facts-link { margin-top: 12px; }
 .fact-name { flex: 1; min-width: 0; }
 .fact-name > .note { display: block; font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }
+.pvf.month { padding: 2px 0 0; }
+.back-link { display: inline-block; padding: 10px 0; min-height: 44px; }

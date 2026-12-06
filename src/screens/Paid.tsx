@@ -8,6 +8,7 @@ import { Toast } from '../components/Toast';
 import { api } from '../lib/api';
 import { dateText } from '../lib/format';
 import { tg } from '../lib/telegram';
+import { back } from '../lib/router';
 import type { CalendarApi } from '../state/useCalendar';
 
 /** Ожидание подтверждения оплаты от бота: каждые 2 с, до 15 раз. Меняется в тестах. */
@@ -44,13 +45,14 @@ function useBilling(id: string) {
 /** Строка в настройках: «Платная версия · до 12 января» или «не подключена». */
 export function PaidRow({ cal, onOpen }: { cal: Cal; onOpen(): void }) {
   const { billing, load } = useBilling(cal.state.id);
+  const [failed, setFailed] = useState(false);
   const paidNow = cal.state.entitlements.paid.length;
-  useEffect(() => void load().catch(() => undefined), [load, paidNow]);
+  useEffect(() => void load().then(() => setFailed(false), () => setFailed(true)), [load, paidNow]);
   const a = billing && active(billing);
   return (
     <button className="row" onClick={onOpen}>
       Платная версия
-      <span className="amt dim">{billing ? (a ? `до ${dayText(a.until)}` : 'не подключена') : ''}</span>
+      <span className="amt dim">{billing ? (a ? `до ${dayText(a.until)}` : 'не подключена') : failed ? 'не удалось загрузить' : ''}</span>
     </button>
   );
 }
@@ -119,6 +121,7 @@ export function Paid({ cal }: { cal: Cal }) {
   const a = billing && active(billing);
   return (
     <main className="home">
+      <BackLink />
       <h1 className="screen-title">Платная версия</h1>
       {a && (
         <p className="paid-status">
@@ -144,7 +147,11 @@ export function Paid({ cal }: { cal: Cal }) {
                 </button>
               )}
             </div>
-            <p className="dim paid-note">Чтобы купить год, сначала отмените автопродление</p>
+            <p className="dim paid-note">
+              {billing.renewingMine
+                ? 'Чтобы купить год, сначала отмените автопродление'
+                : `Автопродление оплачивает ${billing.paidByName ?? 'другой участник'}. Купить другой тариф можно после его отмены`}
+            </p>
           </>
         ) : (
           <div className="paid-buy">
@@ -176,5 +183,15 @@ export function Paid({ cal }: { cal: Cal }) {
       )}
       {toast && <Toast text={toast} onDone={clearToast} />}
     </main>
+  );
+}
+
+/** Вне Telegram системной кнопки «назад» нет — показываем свою. */
+export function BackLink() {
+  if (tg.inTelegram) return null;
+  return (
+    <button className="link back-link" onClick={back}>
+      Назад
+    </button>
   );
 }

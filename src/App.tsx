@@ -62,6 +62,7 @@ export function App() {
         onAdd={() => go({ tab: 'home', expense: 'new' })}
         onUpgrade={() => go({ tab: 'home', paid: true })}
         onFacts={(month) => go({ tab: 'home', facts: month })}
+        onRecord={() => setNewFact(true)}
         onOpen={(id, month) => go({ tab: 'home', expense: { id, month } })}
       />
     );

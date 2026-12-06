@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { CalendarState, Fact } from '../../shared/types';
-import { demoState } from '../shared/fixtures';
+import { demoState, exp } from '../shared/fixtures';
 import { cleanupApp, renderApp } from './helpers';
 
 afterEach(cleanupApp);
@@ -111,4 +111,36 @@ test('срок кончился: записи видны, добавить не�
   fireEvent.click(within(sheet).getByRole('button', { name: 'Удалить' }));
   await waitFor(() => expect(mutations()).toEqual([{ method: 'DELETE', path: '/api/calendars/cal/facts/f1', body: undefined }]));
   expect(await screen.findByText('Записей пока нет')).toBeInTheDocument();
+});
+
+test('пустой платный календарь: «Записать трату» в пустом состоянии', async () => {
+  renderApp(paidState({ expenses: [] }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Записать трату' }));
+  expect(screen.getByRole('dialog', { name: 'Записать трату' })).toBeInTheDocument();
+});
+
+test('пустой бесплатный календарь: «Записать трату» не навязываем', async () => {
+  renderApp({ ...demoState(), expenses: [] });
+  await screen.findByText('Добавьте первую трату');
+  expect(screen.queryByRole('button', { name: 'Записать трату' })).not.toBeInTheDocument();
+});
+
+test('итог месяца: «План · Потрачено · Сверх плана» под суммой', async () => {
+  renderApp(paidState({ expenses: [demoState().expenses[2]], facts: [fact({ amount: 25000 })] }));
+  expect(await screen.findByTestId('month-pvf')).toHaveTextContent('План 20 000 ₽ · Потрачено 25 000 ₽ · Сверх плана 5 000 ₽');
+});
+
+test('категория только с записями видна на главном', async () => {
+  renderApp(paidState({ facts: [fact({ categoryId: 'c-home', amount: 700, date: '2027-01-01' })], expenses: [demoState().expenses[2]] }), { now: '2027-01-05T12:00:00' });
+  const cat = await openCategory('Дом');
+  expect(within(cat).getByTestId('pvf')).toHaveTextContent('План 0 ₽ · Потрачено 700 ₽ · Сверх плана 700 ₽');
+});
+
+test('месяц без плана, но с записями — не «трат нет»', async () => {
+  renderApp(paidState({ expenses: [exp({ title: 'Разовая', categoryId: 'c-credit', every: null, firstMonth: '2026-11' })], facts: [fact({ categoryId: 'c-home', date: '2026-12-01' })] }));
+  await screen.findByTestId('month-sum');
+  fireEvent.click(screen.getByRole('button', { name: /^Февраль 2027/ }));
+  expect(await screen.findByText('В этом месяце трат нет')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /^Декабрь 2026/ }));
+  expect(screen.queryByText('В этом месяце трат нет')).not.toBeInTheDocument();
 });

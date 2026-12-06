@@ -183,3 +183,30 @@ test('StrictMode: после пробного кнопки покупки сно
   await screen.findByText('Пробный период до 17 декабря 2026');
   await waitFor(() => expect(screen.getByRole('button', { name: YEAR })).toBeEnabled());
 });
+
+test('автопродление у другого: объяснение, кто может отменить', async () => {
+  renderApp(demoState(), { billing: { ...PAID, renewing: true, renewingMine: false } });
+  await openPaid();
+  expect(screen.getByText('Автопродление оплачивает Аня. Купить другой тариф можно после его отмены')).toBeInTheDocument();
+  expect(screen.queryByText('Чтобы купить год, сначала отмените автопродление')).not.toBeInTheDocument();
+});
+
+test('строка в настройках: сервер не ответил — «не удалось загрузить»', async () => {
+  renderApp(demoState(), { routes: { 'GET /api/calendars/cal/billing': { __status: 503, error: 'нет' } } });
+  fireEvent.click(await screen.findByRole('button', { name: 'Настройки' }));
+  expect(await screen.findByRole('button', { name: 'Платная версия не удалось загрузить' })).toBeInTheDocument();
+});
+
+test('вне Telegram на экране есть «Назад»', async () => {
+  renderApp(demoState(), { billing: FREE });
+  window.Telegram!.WebApp!.initData = '';
+  await openPaid();
+  fireEvent.click(screen.getByRole('button', { name: 'Назад' }));
+  expect(await screen.findByRole('heading', { name: 'Настройки' })).toBeInTheDocument();
+});
+
+test('в Telegram своей кнопки «Назад» нет', async () => {
+  renderApp(demoState(), { billing: FREE });
+  await openPaid();
+  expect(screen.queryByRole('button', { name: 'Назад' })).not.toBeInTheDocument();
+});
