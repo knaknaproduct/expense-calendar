@@ -55,6 +55,7 @@ export function renderApp(
         const h = opts.routes[key];
         v = typeof h === 'function' ? (h as (b: unknown, u: URL) => unknown)(body, url) : h;
       } else if (key === 'GET /api/me') v = { name: 'Ник', calendars: server.calendars };
+      else if (method === 'GET' && url.pathname.endsWith('/invites')) v = [];
       else if (method === 'GET' && cal) v = cal === server.state.id ? server.state : (server.others[cal] ?? { __status: 404, error: 'Не найдено' });
       else v = server.state;
       if (v && typeof v === 'object' && '__status' in v) {

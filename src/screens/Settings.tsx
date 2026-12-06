@@ -3,6 +3,7 @@ import { CURRENCIES } from '../../shared/limits';
 import type { CalendarState, Category, Currency } from '../../shared/types';
 import { SavingsSheet } from '../components/SavingsSheet';
 import { Sheet } from '../components/Sheet';
+import { MembersSection } from '../components/MembersSection';
 import { Toast } from '../components/Toast';
 import { dateText, money } from '../lib/format';
 import { monthOf } from '../../shared/months';
@@ -28,6 +29,7 @@ export function Settings({ cal }: { cal: CalendarApi & { state: CalendarState } 
   return (
     <main className="home">
       <h1 className="screen-title">Настройки</h1>
+      <MembersSection cal={cal} onError={setToast} />
       <div className="sec">Этот календарь</div>
       <div className="list">
         {s.role === 'owner' && (

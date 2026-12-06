@@ -148,3 +148,9 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 .sheet .list { margin-top: 0; background: var(--ground); }
 .join h1 { font-size: 20px; }
 .join .btn { width: 100%; max-width: 360px; }
+.list .row.danger { color: var(--danger); }
+.danger-zone { margin-top: 20px; }
+.hide-list { border: 0; display: grid; gap: 4px; max-height: 40vh; overflow-y: auto; }
+.hide-list legend { font-size: 13px; color: var(--dim); margin-bottom: 6px; }
+.check { display: flex; gap: 10px; align-items: center; min-height: 40px; }
+.check input { width: 20px; height: 20px; accent-color: var(--act); flex: none; }
