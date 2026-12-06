@@ -3,7 +3,8 @@ import { validTimeZone } from '../shared/days';
 import { entitlements } from './entitlements';
 import { DEFAULT_CATEGORIES } from '../shared/limits';
 import { visibleTo } from './hidden';
-import type { CalendarState, Currency, Every, Expense, Kind, Member, Role } from '../shared/types';
+import { addMonths } from '../shared/months';
+import type { CalendarState, Currency, Every, Expense, Fact, Kind, Member, Role } from '../shared/types';
 import { HttpError, UUID } from './http';
 import type { Sql } from './sql';
 
@@ -136,6 +137,13 @@ export async function loadState(sql: Sql, userId: string, calendarId: string, no
     [calendarId],
   );
 
+  const since = `${addMonths(new Date(nowSec * 1000).toISOString().slice(0, 7), -12)}-01`;
+  const facts = await sql.query<Fact>(
+    `select id, category_id as "categoryId", to_char(date, 'YYYY-MM-DD') as date, amount, comment, created_by as "createdBy"
+       from facts where calendar_id = $1 and date >= $2::date order by date desc, created_at desc, id`,
+    [calendarId, since],
+  );
+
   const byExpense = new Map<string, Expense>();
   const expenses = rows.map((r) => {
     const e: Expense = {
@@ -154,6 +162,6 @@ export async function loadState(sql: Sql, userId: string, calendarId: string, no
 
   return {
     id: calendarId, me: userId, members, myReminders: mine.reminders, entitlements: await entitlements(sql, calendarId, nowSec), name: cal.name, currency: cal.currency, role, hintEnabled: cal.hint_enabled,
-    savings: cal.savings, savingsUpdatedAt: iso(cal.savings_updated_at), categories, people, expenses,
+    savings: cal.savings, savingsUpdatedAt: iso(cal.savings_updated_at), categories, people, expenses, facts,
   };
 }

@@ -91,6 +91,8 @@ export interface CalendarState {
   categories: Category[];
   people: Person[];
   expenses: Expense[];
+  /** Записанные траты с начала месяца год назад (только в платной версии их можно добавлять). */
+  facts: Fact[];
 }
 
 /** Поля траты при создании и при изменении «этот и следующие». */
@@ -125,4 +127,15 @@ export interface Billing {
   renewingMine: boolean;
   /** Владелец может включить 14 дней бесплатно. */
   trialAvailable: boolean;
+}
+
+/** Записанная трата (факт). date — ГГГГ-ММ-ДД. */
+export interface Fact {
+  id: string;
+  categoryId: string;
+  date: string;
+  amount: number;
+  comment: string;
+  /** Кто записал; null, если удалил свои данные. */
+  createdBy: string | null;
 }

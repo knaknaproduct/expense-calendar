@@ -41,6 +41,7 @@ export function demoState(): CalendarState {
     hintEnabled: true,
     savings: null,
     savingsUpdatedAt: null,
+    facts: [],
     categories: [
       { id: 'c-gift', name: 'Подарки и праздники', color: '#d4523f', sort: 0 },
       { id: 'c-credit', name: 'Кредиты', color: '#3566b8', sort: 1 },

@@ -75,7 +75,10 @@ export async function categoriesRoute(ctx: Ctx, cal: string, req: Request, id: s
     const toRaw = new URL(req.url).searchParams.get('to');
     await sql.tx(async (tx) => {
       if ((await count({ ...ctx, sql: tx }, 'categories', cal)) <= 1) throw new HttpError(409, 'Последнюю категорию удалить нельзя');
-      const [used] = await tx.query<{ n: number }>('select count(*)::int as n from expenses where category_id = $1', [id]);
+      const [used] = await tx.query<{ n: number }>(
+        'select ((select count(*) from expenses where category_id = $1) + (select count(*) from facts where category_id = $1))::int as n',
+        [id],
+      );
       if (used.n > 0) {
         if (toRaw === null) throw new HttpError(409, 'Выберите, куда перенести траты');
         const to = uuid(toRaw, 'Куда перенести');
@@ -83,6 +86,7 @@ export async function categoriesRoute(ctx: Ctx, cal: string, req: Request, id: s
         const [target] = await tx.query('select 1 from categories where id = $1 and calendar_id = $2', [to, cal]);
         if (!target) throw bad('Категория для переноса не найдена');
         await tx.query('update expenses set category_id = $2, version = version + 1 where category_id = $1', [id, to]);
+        await tx.query('update facts set category_id = $2 where category_id = $1', [id, to]);
       }
       await tx.query('delete from categories where id = $1', [id]);
     });

@@ -5,6 +5,7 @@ import { handleUpdate } from './webhook';
 import { HttpError, json, routeOf } from './http';
 import type { Sql } from './sql';
 import { createExpense, deleteExpense, patchExpense, putHidden, setPaid } from './expenses';
+import { createFact, deleteFact, patchFact } from './facts';
 import { acceptInvite, createInvite, listInvites, previewInvite, revokeInvite } from './invites';
 import { deleteCalendar, deleteMember, postCalendar, putOwner } from './members';
 import { categoriesRoute, patchCalendar, peopleRoute, putSavings } from './lists';
@@ -87,6 +88,11 @@ async function route(ctx: Ctx, req: Request, r: string[], deps: Deps): Promise<R
     if (r.length === 3 && part === 'savings' && m_ === 'PUT') return json(200, await putSavings(ctx, cal, req));
     if (part === 'categories' && r.length <= 4) return json(200, await categoriesRoute(ctx, cal, req, id));
     if (part === 'people' && r.length <= 4) return json(200, await peopleRoute(ctx, cal, req, id));
+    if (part === 'facts') {
+      if (r.length === 3 && m_ === 'POST') return json(200, await createFact(ctx, cal, req));
+      if (r.length === 4 && m_ === 'PATCH') return json(200, await patchFact(ctx, cal, id, req));
+      if (r.length === 4 && m_ === 'DELETE') return json(200, await deleteFact(ctx, cal, id));
+    }
     if (part === 'expenses') {
       if (r.length === 3 && m_ === 'POST') return json(200, await createExpense(ctx, cal, req));
       if (r.length === 4 && m_ === 'PATCH') return json(200, await patchExpense(ctx, cal, id, req));
