@@ -12,6 +12,9 @@ import { People } from './screens/People';
 import { FactSheet, canRecord } from './components/FactSheet';
 import { MonthFacts } from './screens/MonthFacts';
 import { Paid } from './screens/Paid';
+import { Consent } from './screens/Consent';
+import { Onboarding } from './screens/Onboarding';
+import { CONSENT_VERSION } from '../shared/limits';
 import { Settings } from './screens/Settings';
 import { useCalendar } from './state/useCalendar';
 
@@ -20,11 +23,21 @@ export function App() {
   const route = useRoute();
   const [switcher, setSwitcher] = useState(false);
   const [newFact, setNewFact] = useState(false);
+  // Первый запуск: после согласия в этом запуске и только для пустого своего календаря.
+  const [onboarding, setOnboarding] = useState(false);
   // Приглашение показываем один раз за запуск.
   const [invite, setInvite] = useState(() => (tg.startParam.startsWith('inv_') ? tg.startParam.slice(4) : null));
   const clearNotice = cal.clearNotice;
   const notice = cal.notice && <Toast text={cal.notice} onDone={clearNotice} />;
 
+  if (cal.deleted)
+    return (
+      <main className="status">
+        <h1 className="screen-title">Данные удалены</h1>
+        <p className="dim">Чтобы начать заново, закройте и снова откройте приложение.</p>
+      </main>
+    );
+  if (cal.profile && cal.profile.consentVersion !== CONSENT_VERSION) return <Consent cal={cal} onDone={() => setOnboarding(true)} />;
   if (invite) return <Join code={invite} cal={cal} onDone={() => setInvite(null)} />;
   if (!cal.state && cal.listed && !cal.error && cal.calendars.length === 0)
     return (
@@ -50,6 +63,7 @@ export function App() {
     );
 
   const state = cal.state;
+  if (onboarding && state.role === 'owner' && state.expenses.length === 0) return <Onboarding cal={{ ...cal, state }} onDone={() => setOnboarding(false)} />;
   let screen;
   if (route.paid) screen = <Paid cal={{ ...cal, state }} />;
   else if (route.facts) screen = <MonthFacts cal={{ ...cal, state }} month={route.facts} />;

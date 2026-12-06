@@ -12,6 +12,9 @@ export const fullText = (n: number) => `В календаре уже ${n} ${plur
 export const FREE_AHEAD_MONTHS = 6;
 export const PAID_AHEAD_MONTHS = 24;
 
+/** Версия текста согласия; при изменении текста увеличить — согласие спросят заново. */
+export const CONSENT_VERSION = 1;
+
 export const MIN_AMOUNT = 1;
 export const MAX_AMOUNT = 1_000_000_000;
 

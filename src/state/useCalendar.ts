@@ -6,7 +6,7 @@ import { tg } from '../lib/telegram';
 
 export type Listed = { id: string; name: string; role: Role };
 /** Настройки напоминаний человека (общие для всех календарей). */
-export type Profile = { remindHour: number; botAllowed: boolean };
+export type Profile = { remindHour: number; botAllowed: boolean; consentVersion: number | null };
 
 export interface CalendarApi {
   state: CalendarState | null;
@@ -27,6 +27,11 @@ export interface CalendarApi {
   updateProfile(patch: { remindHour?: number; botAllowed?: true }): Promise<void>;
   /** Один раз за запуск спросить разрешение боту писать, если его ещё нет (описание, 5.8). */
   askWriteAccess(): void;
+  /** Принять текст согласия этой версии. */
+  giveConsent(version: number): Promise<void>;
+  /** «Удалить мои данные»: после успеха deleted = true. */
+  deleteMe(): Promise<void>;
+  deleted: boolean;
   /** Запрос к /api/calendars/:id + path; ответ заменяет состояние, ошибка уходит дальше. */
   mutate(method: string, path: string, body?: unknown): Promise<CalendarState>;
 }
@@ -65,7 +70,7 @@ export function useCalendar(): CalendarApi {
     setError(null);
     try {
       const me = await api<{ calendars: Listed[] } & Profile>('/api/me');
-      setProfile({ remindHour: me.remindHour, botAllowed: me.botAllowed });
+      setProfile({ remindHour: me.remindHour, botAllowed: me.botAllowed, consentVersion: me.consentVersion ?? null });
       let list = me.calendars;
       let id = list.find((c) => c.id === want)?.id ?? list[0]?.id ?? null;
       for (;;) {
@@ -130,7 +135,19 @@ export function useCalendar(): CalendarApi {
 
   const updateProfile = useCallback(async (patch: { remindHour?: number; botAllowed?: true }) => {
     const me = await api<Profile>('/api/me', { method: 'PATCH', body: JSON.stringify(patch) });
-    setProfile({ remindHour: me.remindHour, botAllowed: me.botAllowed });
+    setProfile({ remindHour: me.remindHour, botAllowed: me.botAllowed, consentVersion: me.consentVersion ?? null });
+  }, []);
+
+  const giveConsent = useCallback(async (version: number) => {
+    const me = await api<Profile>('/api/me/consent', { method: 'POST', body: JSON.stringify({ version }) });
+    setProfile({ remindHour: me.remindHour, botAllowed: me.botAllowed, consentVersion: me.consentVersion ?? null });
+  }, []);
+
+  const [deleted, setDeleted] = useState(false);
+  const deleteMe = useCallback(async () => {
+    await api('/api/me', { method: 'DELETE' });
+    remember(null);
+    setDeleted(true);
   }, []);
 
   const askWriteAccess = useCallback(() => {
@@ -142,5 +159,6 @@ export function useCalendar(): CalendarApi {
   const clearNotice = useCallback(() => setNotice(null), []);
   return {
     state, error, listed, calendars, notice, clearNotice, current, reload, switchTo, createCalendar, mutate, profile, updateProfile, askWriteAccess,
+    giveConsent, deleteMe, deleted,
   };
 }

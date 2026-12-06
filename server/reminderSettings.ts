@@ -5,11 +5,13 @@ import { listCalendars, loadState, requireMember, type Ctx } from './state';
 import { bool, int } from './validate';
 
 export async function profile(sql: Sql, userId: string) {
-  const [u] = await sql.query<{ name: string; remind_hour: number; bot_allowed: boolean }>(
-    'select name, remind_hour, bot_allowed from users where id = $1',
+  const [u] = await sql.query<{ name: string; remind_hour: number; bot_allowed: boolean; consent_version: number | null }>(
+    'select name, remind_hour, bot_allowed, consent_version from users where id = $1',
     [userId],
   );
-  return { name: u.name, calendars: await listCalendars(sql, userId), remindHour: u.remind_hour, botAllowed: u.bot_allowed };
+  return {
+    name: u.name, calendars: await listCalendars(sql, userId), remindHour: u.remind_hour, botAllowed: u.bot_allowed, consentVersion: u.consent_version,
+  };
 }
 
 /** Час напоминаний и «бот может писать» (только включить: отключает ответ бота «заблокирован»). */

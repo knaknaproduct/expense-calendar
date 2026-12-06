@@ -21,6 +21,7 @@ export function Settings({ cal, onPaid }: { cal: CalendarApi & { state: Calendar
   const [savings, setSavings] = useState(false);
   const [currency, setCurrency] = useState<Currency | null>(null);
   const [category, setCategory] = useState<Category | 'new' | null>(null);
+  const [wipe, setWipe] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const clearToast = useCallback(() => setToast(null), []);
   const run = (p: Promise<unknown>) => p.catch((e: Error) => setToast(e.message || 'Не удалось сохранить'));
@@ -77,6 +78,26 @@ export function Settings({ cal, onPaid }: { cal: CalendarApi & { state: Calendar
         </button>
       </div>
 
+      <div className="sec">Мои данные</div>
+      <div className="list">
+        <button className="row link danger" onClick={() => setWipe(true)}>
+          Удалить мои данные
+        </button>
+      </div>
+
+      {wipe && (
+        <Sheet title="Удалить мои данные?" onClose={() => setWipe(false)}>
+          <p className="dim">
+            Удалим профиль, настройки и календари, где вы один. В общих календарях вас не станет среди участников, записи останутся без автора; если вы
+            владелец, права перейдут самому давнему участнику. Автопродление, которое вы оплачиваете, отменится. Вернуть данные нельзя.
+          </p>
+          <div className="sheet-actions">
+            <button className="btn danger-fill" onClick={() => void run(cal.deleteMe())}>
+              Удалить
+            </button>
+          </div>
+        </Sheet>
+      )}
       {rename && (
         <NameSheet
           title="Переименовать календарь"

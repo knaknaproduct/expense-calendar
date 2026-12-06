@@ -6,7 +6,7 @@ import { resetRouter } from '../../src/lib/router';
 import type { Billing, CalendarState, Role } from '../../shared/types';
 
 export type Calls = { method: string; path: string; body: unknown }[];
-export type Profile = { remindHour: number; botAllowed: boolean };
+export type Profile = { remindHour: number; botAllowed: boolean; consentVersion?: number | null };
 type Reply = unknown | ((body: unknown, url: URL) => unknown);
 type Listed = { id: string; name: string; role: Role };
 
@@ -65,7 +65,7 @@ export function renderApp(
     others: { ...(opts.others ?? {}) },
     calendars: opts.calendars ?? [{ id: state.id, name: state.name, role: state.role }],
     fail: opts.fail ?? false,
-    profile: { ...(opts.profile ?? { remindHour: 10, botAllowed: true }) },
+    profile: { consentVersion: 1, ...(opts.profile ?? { remindHour: 10, botAllowed: true }) } as Profile,
     billing: opts.billing ?? FREE_BILLING,
   };
   vi.stubGlobal(
@@ -87,7 +87,11 @@ export function renderApp(
       else if (key === 'PATCH /api/me') {
         Object.assign(server.profile, body);
         v = { name: 'Ник', calendars: server.calendars, ...server.profile };
-      } else if (method === 'PUT' && url.pathname.endsWith('/reminders')) {
+      } else if (key === 'POST /api/me/consent') {
+        server.profile.consentVersion = (body as { version: number }).version;
+        v = { name: 'Ник', calendars: server.calendars, ...server.profile };
+      } else if (key === 'DELETE /api/me') v = null;
+      else if (method === 'PUT' && url.pathname.endsWith('/reminders')) {
         server.state = { ...server.state, myReminders: (body as { on: boolean }).on };
         v = server.state;
       }

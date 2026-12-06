@@ -5,6 +5,7 @@ import { handleUpdate } from './webhook';
 import { HttpError, json, routeOf } from './http';
 import type { Sql } from './sql';
 import { createExpense, deleteExpense, patchExpense, putHidden, setPaid } from './expenses';
+import { deleteMe, postConsent } from './account';
 import { postExport } from './export';
 import { createFact, deleteFact, patchFact } from './facts';
 import { acceptInvite, createInvite, listInvites, previewInvite, revokeInvite } from './invites';
@@ -62,6 +63,8 @@ async function route(ctx: Ctx, req: Request, r: string[], deps: Deps): Promise<R
   const { sql, userId } = ctx;
   if (r.length === 1 && r[0] === 'me' && req.method === 'GET') return json(200, await profile(sql, userId));
   if (r.length === 1 && r[0] === 'me' && req.method === 'PATCH') return json(200, await patchMe(ctx, req));
+  if (r.length === 1 && r[0] === 'me' && req.method === 'DELETE') return (await deleteMe(ctx, deps.bot), new Response(null, { status: 204 }));
+  if (r.length === 2 && r[0] === 'me' && r[1] === 'consent' && req.method === 'POST') return json(200, await postConsent(ctx, req));
   if (r[0] === 'invites' && r.length === 2 && req.method === 'GET') return json(200, await previewInvite(ctx, r[1]));
   if (r[0] === 'invites' && r.length === 3 && r[2] === 'accept' && req.method === 'POST') return json(200, await acceptInvite(ctx, r[1]));
   if (r[0] === 'calendars' && r[2] === 'invites') {

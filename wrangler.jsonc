@@ -8,6 +8,8 @@
   "vars": { "BOT_USERNAME": "CHANGE_ME_bot", "ADMIN_IDS": "" },
   // Рассылка напоминаний (worker/index.ts, scheduled).
   "triggers": { "crons": ["*/10 * * * *"] },
+  // Журнал запросов и ошибок в панели Cloudflare (Workers → expense-calendar → Logs). Суммы и имена в журнал не пишем.
+  "observability": { "enabled": true },
   "assets": {
     "directory": "dist",
     "binding": "ASSETS",
